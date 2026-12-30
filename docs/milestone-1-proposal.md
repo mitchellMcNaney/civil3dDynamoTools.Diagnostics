@@ -1,8 +1,8 @@
 # Milestone 1 design: dimension arithmetic engine
 
 **Status: revision 3. Approved in principle. The algorithm and proof are proposals: not implemented, and not yet
-independently verified.** Only steps 1 and 2 (models and reference data) are authorized. See
-[section 14](#14-steps-and-acceptance).
+independently verified.** Steps 1 and 2 (models and reference data) are done and waiting for review. Nothing further is
+authorized. See [section 14](#14-steps-and-acceptance).
 
 The engine takes the displayed dimensions along one straight line, finds every meaningful comparison, does the
 arithmetic exactly, and reports differences and gaps. It has no Autodesk or Dynamo references and reads no drawings
@@ -445,7 +445,7 @@ Unnecessary comparisons are counted and reported, not treated as failures.
 - **Every layout under stated restrictions.** Five points have 10 possible extents. With no dimension, one on A or one on
   B for each, that is 3¹⁰ = 59,049 lines. Case 41 is one of them. Four points have 6 extents. With none, A, B or both for
   each, that is 4⁶ = 4,096. These leave out unknown sides, assumed extents, several labels on one side and extent, and
-  longer lines. Passing them all is strong evidence, **not a general proof**.
+  longer lines. Passing them all is strong evidence, **not a general proof**. More in [testing.md](testing.md).
 - **Random lines** of 6 to 8 points with contradictions, unknown sides and assumed extents. Seeds are fixed, and a failure
   prints its seed.
 - **Reduced failures:** remove dimensions, then points, one at a time while the failure remains. Print the smallest line in

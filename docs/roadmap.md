@@ -7,12 +7,13 @@ read from an isolated in-memory copy of the saved drawing without changing the a
 synthetic drawing. Unsafe experimental code is removed, and the rest is in a separate development-only package. The
 [regression checks in Civil 3D](milestone-0-regression.md) are still open. Nothing is merged or pushed until they pass.
 
-**Milestone 1: design approved in principle.** Steps 1 and 2 of the [design](milestone-1-proposal.md#14-steps-and-acceptance),
-the models and the [reference cases](milestone-1-reference-cases.md) as data, are authorized. The comparison algorithm is
-proposed, not implemented, and still to be reviewed independently before step 3.
+**Milestone 1: steps 1 and 2 of 7 done, waiting for review.** The QA Core models exist, and the
+[reference cases](milestone-1-reference-cases.md) are test data. The comparison algorithm in the
+[design](milestone-1-proposal.md) is a proposal: not implemented, and to be reviewed independently before step 3.
 
-Baseline: 199 unit tests and three known MSB3277 warnings. The code that talks to Civil 3D has no automated tests;
-only live experiments check it.
+Baseline: 199 existing tests, 626 QA Core tests with one skipped on purpose, and three known MSB3277 warnings. What the
+tests do and do not show is in [testing.md](testing.md). The code that talks to Civil 3D has no automated tests; only live
+experiments check it.
 
 ## Milestones
 
@@ -32,7 +33,7 @@ Milestones 1 to 3 and 6 build the parts of one node, `QA.MathChecks`. They do no
 
 Milestone 0 covered parcel segment labels only. The other label types moved to the list below.
 
-Testing documentation arrives with Milestone 1, and a guide to adding checks once two checks exist.
+A guide to adding checks follows once two checks exist.
 
 ## Milestone 0 experiments
 

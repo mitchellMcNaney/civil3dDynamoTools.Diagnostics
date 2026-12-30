@@ -21,7 +21,10 @@
 - "Unresolved" and "not evaluated" are never agreements.
 - Suggested review locations are listed only where that is the point of the case.
 - **(or equivalent)** marks a comparison for which another choice of routes would be just as valid. All others must appear
-  exactly as shown.
+  exactly as shown, except that either of two identical labels on one side may stand for both.
+
+The same cases exist as test data in `tests/CivilDynamoTools.QA.Core.Tests/ReferenceCases`. That also names every label in
+every comparison. How it is checked is in [testing.md](testing.md#reference-cases).
 
 **Layouts**
 

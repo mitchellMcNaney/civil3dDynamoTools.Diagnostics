@@ -9,6 +9,7 @@ Read these before changing anything:
 - [docs/handoff.md](docs/handoff.md): where things stand and what comes next. **Start here**
 - [docs/architecture.md](docs/architecture.md): structure, requirements, decisions, what is still unverified
 - [docs/roadmap.md](docs/roadmap.md): milestones and **current status**
+- [docs/testing.md](docs/testing.md): what the tests show, and how to add reference cases
 
 ## Security and confidentiality
 
@@ -70,5 +71,6 @@ Do not suppress them. Any other warning is new and needs attention.
 - Logic that can be written without Autodesk types should be, so it can be unit-tested.
 - Every public type in the node assembly can appear in the Dynamo library. Keep everything except
   node classes `internal`.
-- Tests assert independently worked-out answers, not whatever the implementation returns.
+- Tests assert independently worked-out answers, not whatever the implementation returns. No code may calculate the expected
+  results of a reference case.
 - Comments explain why, not what.
