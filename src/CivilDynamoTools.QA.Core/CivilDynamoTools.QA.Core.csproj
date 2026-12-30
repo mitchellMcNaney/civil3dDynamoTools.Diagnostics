@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks on displayed dimensions. Deliberately has NO Autodesk, COM or Dynamo references, and no
+    packages, so it can be built and tested on any machine. Drawings and text are read elsewhere.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>CivilDynamoTools.QA.Core</RootNamespace>
+    <AssemblyName>CivilDynamoTools.QA.Core</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

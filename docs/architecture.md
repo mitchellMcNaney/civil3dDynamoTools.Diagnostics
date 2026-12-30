@@ -32,6 +32,8 @@ Dynamo input
 | `CivilDynamoTools.Diagnostics` | Dynamo nodes and all Autodesk access |
 | `CivilDynamoTools.Diagnostics.Geometry` | Geometry logic with no Autodesk references |
 | `CivilDynamoTools.Diagnostics.Geometry.Tests` | Unit tests |
+| `CivilDynamoTools.QA.Core` | QA models and checks. No Autodesk, Dynamo or package references. Holds models and input checks only so far, and nothing uses it yet |
+| `CivilDynamoTools.QA.Core.Tests` | Its unit tests and reference cases |
 | `development/CivilDynamoTools.Development` | Development-only diagnostic nodes. Not in the solution or the production package |
 
 The node assembly references no Dynamo assembly, so another host could reuse its code later.
@@ -122,7 +124,8 @@ statistics.
 
 ## Approved decisions
 
-1. **A separate QA Core** with no Autodesk references, plus its test project. Created in Milestone 1.
+1. **A separate QA Core** with no Autodesk references, plus its test project. It rejects mistakes by the calling code and
+   keeps defects in the drawing as evidence. See [the rules](milestone-1-proposal.md#2-input-checks).
 2. **Immutable snapshots.** Extraction records raw facts once. Interpretation and checks work only on
    the snapshot, so they can be tested without Civil 3D. Snapshots are not saved automatically. Extracted facts
    are kept apart from inferred relationships, and every value keeps its source.

@@ -134,7 +134,8 @@ dispute, but a dispute can also be a Warning: 225.0 against 225.01.
 
 **Steps**
 
-1. **Same extent.** Compare all dimensions with the same extent, on any side, as one group. From here on, equal values
+1. **Same extent.** Compare all dimensions with the same established extent, on any side, as one group. A dimension with
+   an assumed extent is compared separately, so it cannot lower the confidence of the others. From here on, equal values
    on the same extent and side count as one dimension, with the finest precision shown
    ([why](#equal-values-with-different-precision)).
 2. **Each side alone.** Apply the start rule below to side A, then to side B. This finds overalls against subtotals and

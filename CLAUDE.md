@@ -65,6 +65,8 @@ Do not suppress them. Any other warning is new and needs attention.
 ## Code conventions
 
 - Autodesk types stay in `src/CivilDynamoTools.Diagnostics`. COM (`dynamic`) stays in its `Interop/` folder.
+- `src/CivilDynamoTools.QA.Core` has no Autodesk, Dynamo or package references. It throws on mistakes by the calling code.
+  Defects in a drawing never throw: they are kept as evidence and reported.
 - Logic that can be written without Autodesk types should be, so it can be unit-tested.
 - Every public type in the node assembly can appear in the Dynamo library. Keep everything except
   node classes `internal`.

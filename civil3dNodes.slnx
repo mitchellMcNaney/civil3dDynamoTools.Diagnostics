@@ -2,8 +2,10 @@
   <Folder Name="/src/">
     <Project Path="src/CivilDynamoTools.Diagnostics.Geometry/CivilDynamoTools.Diagnostics.Geometry.csproj" />
     <Project Path="src/CivilDynamoTools.Diagnostics/CivilDynamoTools.Diagnostics.csproj" />
+    <Project Path="src/CivilDynamoTools.QA.Core/CivilDynamoTools.QA.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CivilDynamoTools.Diagnostics.Geometry.Tests/CivilDynamoTools.Diagnostics.Geometry.Tests.csproj" />
+    <Project Path="tests/CivilDynamoTools.QA.Core.Tests/CivilDynamoTools.QA.Core.Tests.csproj" />
   </Folder>
 </Solution>
