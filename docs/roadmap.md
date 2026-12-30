@@ -2,18 +2,15 @@
 
 ## Current status
 
-**Milestone 0: feasibility shown, cleanup pending. EXPERIMENTAL: do not distribute a build of this state.** Displayed text and parcel geometry can be read
-from an isolated in-memory copy of the saved drawing without changing the active one. This was shown on one
-synthetic drawing.
+**Milestone 0: accepted as a successful feasibility investigation.** Displayed text and parcel geometry can be
+read from an isolated in-memory copy of the saved drawing without changing the active one. This was shown on one
+synthetic drawing. Unsafe experimental code is removed, and the rest is in a separate development-only package.
 
-The experimental code is kept here for the record and is removed or separated next. Some of it can write to an active drawing. See
-[architecture.md](architecture.md#the-annotation-probe-temporary).
+**Milestone 1: approved in principle, implementation not started.** Its detailed design is in
+[milestone-1-proposal.md](milestone-1-proposal.md), for review.
 
-**Milestone 1: proposed, not approved, not started.** See [milestone-1-proposal.md](milestone-1-proposal.md).
-
-Baseline: 203 unit tests and three known MSB3277 warnings. The code that talks to Civil 3D has no automated
-tests; only live experiments check it.
-
+Baseline: 199 unit tests and three known MSB3277 warnings. The code that talks to Civil 3D has no automated tests;
+only live experiments check it.
 ## Milestones
 
 | # | Milestone | Done when |
@@ -43,7 +40,7 @@ Results are recorded here after the user reports them.
 | 0 | Empty graph, then `Survey` without explode | Whether Dynamo itself marks a drawing modified | **Done.** `DBMOD` stayed 0, no change seen, file hash matched |
 | 1 | Explode parcel labels from Dynamo | Whether displayed text is obtainable | **Done.** Three labels: no error, no objects, no change seen |
 | 1a | `EXPLODE` by hand on six labels | Whether the labels hold evaluated text at all | **Done.** All six gave the displayed text |
-| 1b | `ExplodeTest` | Whether lock or order matters, and whether exploding writes to the drawing | **Done** in Dynamo. A write lock is needed, and it does write. The two commands were not needed |
+| 1b | `ExplodeTest` | Whether lock or order matters, and whether exploding writes to the drawing | **Done.** A write lock is needed, and it does write. The test has since been removed |
 | A | `IsolatedTest` on one label | Whether labels work in an isolated database, without touching the active drawing | **Passed** |
 | B | A with the working database switched | Only if A gives no text and nothing changed | Not needed |
 | C | All 15 labels, then again with geometry | Whether the six test cases match the screen, and whose objects COM returns | **Passed.** 15 of 15 labels, six of six cases, all COM objects from the isolated database |
@@ -63,19 +60,32 @@ one small drawing. They are not production validation.
 
 ## Required before production use
 
+### Tracked work from the Milestone 0 review
+
+None of these blocks Milestone 1. Each must be resolved before the production feature that depends on it is released.
+
+| # | Work | Done when | Needed by |
+| --- | --- | --- | --- |
+| I1 | External dependency detection | Xrefs, data references, images, underlays, point clouds and data links are found and reported, and loading is shown not to open, change or synchronize them | Before any real drawing |
+| I2 | Network drive support | It works within the [runtime rules](architecture.md#development-access-and-runtime-access) and is validated by the user | Before any real drawing on a network drive |
+| I3 | Revision mismatch | A saved file that differs from the open drawing stops the check. Shown with a file replaced on disk after opening | Milestone 2 |
+| I4 | Unsaved changes | Detection does not rest on `DBMOD` alone, which other add-ins can reset | Milestone 2 |
+| I5 | Incomplete coverage | A run with skipped, unreadable or cut-off annotations is never called finished or complete | Milestone 2 |
+| I6 | COM lifetime | COM objects are released directly, without releasing objects that Civil 3D shares | Milestone 2 |
+| I7 | Failure isolation | One unreadable parcel is reported, and the others are still read | Milestone 2 |
+| I8 | Fresh results | Dynamo and Dynamo Player rerun the check every time, without a refresh input | Before the first production node |
+
+### Other validation
+
 | Area | What must be shown | Needed by |
 | --- | --- | --- |
 | Displayed extent | How to tell which length a spanning label covers, without using its number | Milestone 2 |
-| `Ratio` | Its meaning on every piece, at endpoints, and on reversed segments | Milestone 2 |
-| Other annotation types | General line and curve labels, tags, MText, multileaders and dimensions, also in paper space and blocks | Milestones 2 and 4 |
-| Label states | Hidden components, tags, frozen layers, annotation scales, block components with attributes | Milestone 2 |
-| External references | Loading does not open, change or synchronize referenced drawings | Before any real drawing |
-| Data references | The same for data-referenced alignments, surfaces and other Civil objects | Before any real drawing |
-| Linked files | The same for PDF and DGN underlays, images, point clouds and data links. The probe does not detect these | Before any real drawing |
-| Unsaved changes | Detection that does not rest on `DBMOD` alone, which other add-ins can reset. A file replaced on disk after opening is caught too | Milestone 2 |
-| File location | Whether drawings on network drives are allowed. The probe refuses them | Milestone 2 |
-| Failure recovery | Damaged, password-protected and locked files, one unreadable object, and a failure partway through | Milestone 2 |
+| `Ratio` | Its meaning at endpoints and on reversed segments | Milestone 2 |
+| Label states | Hidden and suppressed components, tags, frozen and non-plotting layers, annotation scales | Milestone 2 |
+| Symbol blocks | Placeholder and attribute text is not mistaken for a dimension | Milestone 2 |
+| Other annotation types | General line and curve labels, MText, multileaders and dimensions, also in paper space and blocks | Milestones 2 and 4 |
+| Failure recovery | Damaged, password-protected and locked files, and a failure partway through | Milestone 2 |
 | Scale | Time and memory for hundreds and thousands of labels, and memory after repeated runs | Milestone 2 |
-| Fresh results | Dynamo and Dynamo Player always rerun the check | Before the first production node |
+| Build warnings | The three MSB3277 warnings are fixed or accepted | Before Milestone 2 |
 | Environments | Other computers, Civil 3D 2027, and sessions with other add-ins loaded | Before release |
-| Packaging | No experimental node in the package, a new version number, and the QA Core DLL included | Before release |
+| Packaging | The QA Core DLL is included, with a new version number | Before release |

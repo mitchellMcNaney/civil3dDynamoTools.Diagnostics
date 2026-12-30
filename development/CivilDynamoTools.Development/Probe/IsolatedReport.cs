@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 /// <summary>Why an isolated-database test ended early.</summary>
 internal enum IsolatedStop
@@ -90,17 +90,14 @@ internal sealed record IsolatedReport
     public RevisionEvidence? Evidence { get; init; }
     public DatabaseContents? Contents { get; init; }
 
-    public bool SwitchRequested { get; init; }
-    public bool SwitchMade { get; init; }
-
     /// <summary>The working database at the end is the one that was set at the start.</summary>
     public bool? WorkingDatabaseSameAtEnd { get; init; }
 
     public int LabelsSelected { get; init; }
     public int LabelsAttempted { get; init; }
     public int LabelsWithText { get; init; }
-    public IReadOnlyDictionary<(int Level, ExplodeOutcome Outcome), int> Explosions { get; init; } = new Dictionary<(int, ExplodeOutcome), int>();
-    public IReadOnlyDictionary<(int Level, RuntimeTypeName Type), int> ReturnedTypes { get; init; } = new Dictionary<(int, RuntimeTypeName), int>();
+    public IReadOnlyDictionary<ExplodeOutcome, int> Explosions { get; init; } = new Dictionary<ExplodeOutcome, int>();
+    public IReadOnlyDictionary<RuntimeTypeName, int> ReturnedTypes { get; init; } = new Dictionary<RuntimeTypeName, int>();
     public IReadOnlyDictionary<RuntimeTypeName, int> DefinitionTypes { get; init; } = new Dictionary<RuntimeTypeName, int>();
     public IReadOnlyDictionary<CandidateSource, int> TextSources { get; init; } = new Dictionary<CandidateSource, int>();
 
@@ -142,10 +139,10 @@ internal sealed record IsolatedReport
         AppendAudit(text, ActiveAudit, showDbmod: true);
         text.AppendLine($"  Block definitions before/after: {Census(ActiveBlocksBefore)} / {Census(ActiveBlocksAfter)}");
         text.AppendLine($"  Source file size and date unchanged: {YesNo(SourceFileUnchanged)}");
-        text.AppendLine($"  Working database same at end: {YesNo(WorkingDatabaseSameAtEnd)}; switch requested: {YesNo(SwitchRequested)}, made: {YesNo(SwitchMade)}");
+        text.AppendLine($"  Working database same at end: {YesNo(WorkingDatabaseSameAtEnd)}");
 
         text.AppendLine("CONTEXT");
-        text.AppendLine($"  Application context: {YesNo(Context.ApplicationContext)}; active command: {Context.Command?.ToString() ?? "unknown"}");
+        text.AppendLine($"  Application context: {YesNo(Context.ApplicationContext)}; command active: {YesNo(Context.CommandActive)}");
         text.AppendLine($"  Transactions already active: {Number(Context.TransactionsAlreadyActive)}; working database is the active drawing: {YesNo(Context.WorkingDatabaseIsActiveDrawing)}");
         text.AppendLine($"  Save state: {SaveState?.ToString() ?? "unknown"}; external references: {Number(ExternalReferences)}");
 
@@ -163,10 +160,10 @@ internal sealed record IsolatedReport
 
         text.AppendLine("LABELS");
         text.AppendLine($"  Selected: {LabelsSelected}; attempted: {LabelsAttempted}; with text: {LabelsWithText}");
-        foreach (var (key, count) in Explosions.OrderBy(x => x.Key))
-            text.AppendLine($"  level {key.Level} {key.Outcome}: {count}");
-        foreach (var (key, count) in ReturnedTypes.OrderBy(x => x.Key.Level).ThenBy(x => x.Key.Type.ToString(), StringComparer.Ordinal))
-            text.AppendLine($"  level {key.Level} returned {key.Type}: {count}");
+        foreach (var (outcome, count) in Explosions.OrderBy(x => x.Key))
+            text.AppendLine($"  explode {outcome}: {count}");
+        foreach (var (type, count) in ReturnedTypes.OrderBy(x => x.Key.ToString(), StringComparer.Ordinal))
+            text.AppendLine($"  explode returned {type}: {count}");
         foreach (var (type, count) in DefinitionTypes.OrderBy(x => x.Key.ToString(), StringComparer.Ordinal))
             text.AppendLine($"  block definitions contain {type}: {count}");
         foreach (var (source, count) in TextSources.OrderBy(x => x.Key))

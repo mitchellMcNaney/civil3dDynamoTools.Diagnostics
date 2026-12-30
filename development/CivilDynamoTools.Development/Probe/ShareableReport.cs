@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 /// <summary>
 /// The sanitized text block a user can send outside their machine. Every input is an enum, a number, a
@@ -14,7 +14,6 @@ internal sealed class ShareableReport
     public sealed record CategoryCount(int Found, int Processed, int WithCandidateText);
 
     public int ProbeRevision { get; init; }
-    public bool ExplodeRequested { get; init; }
     public Dictionary<Enum, Version?> Versions { get; } = new();
     public Dictionary<AnnotationCategory, CategoryCount> Categories { get; } = new();
     public Dictionary<ProbeStep, (int Attempts, int Failures, double Milliseconds)> Steps { get; } = new();
@@ -23,9 +22,6 @@ internal sealed class ShareableReport
     public Dictionary<(AnnotationCategory Category, FitKind Fit), int> Fits { get; } = new();
     public Dictionary<(ProbeStep During, AuditEvent Event), int> ObservedChanges { get; } = new();
 
-    /// <summary>Calls to Explode by level and result. Level 1 is the annotation itself.</summary>
-    public Dictionary<(int Level, ExplodeOutcome Outcome), int> Explosions { get; } = new();
-    public Dictionary<(int Level, RuntimeTypeName Type), int> ExplodedTypes { get; } = new();
     public bool HandleSeedChanged { get; set; }
     public int DbmodBefore { get; set; }
     public int DbmodAfter { get; set; }
@@ -38,7 +34,6 @@ internal sealed class ShareableReport
     {
         var text = new StringBuilder();
         text.AppendLine($"ANNOTATION PROBE - SANITIZED (revision {ProbeRevision})");
-        text.AppendLine($"Explode requested: {YesNo(ExplodeRequested)}");
         foreach (var (name, version) in Versions)
             text.AppendLine($"  {name}: {version?.ToString() ?? "unknown"}");
 
@@ -53,14 +48,6 @@ internal sealed class ShareableReport
         text.AppendLine("NUMBERS COMPARED WITH GEOMETRY (diagnostic, not verification)");
         foreach (var (key, count) in Fits.OrderBy(e => e.Key))
             text.AppendLine($"  {key.Category}.{key.Fit}: {count}");
-
-        text.AppendLine("EXPLOSIONS (labels only)");
-        if (Explosions.Count == 0)
-            text.AppendLine($"  {ExplodeOutcome.NotAttempted}");
-        foreach (var (key, count) in Explosions.OrderBy(e => e.Key))
-            text.AppendLine($"  level {key.Level} {key.Outcome}: {count}");
-        foreach (var (key, count) in ExplodedTypes.OrderBy(e => e.Key.Level).ThenBy(e => e.Key.Type.ToString(), StringComparer.Ordinal))
-            text.AppendLine($"  level {key.Level} returned {key.Type}: {count}");
 
         text.AppendLine("STEPS (attempts / failures / ms)");
         foreach (var (step, s) in Steps.OrderBy(e => e.Key))

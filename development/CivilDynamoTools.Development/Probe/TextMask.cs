@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 /// <summary>Text that has been through <see cref="TextMask"/>. Only TextMask can create a non-empty one.</summary>
 internal readonly record struct MaskedText

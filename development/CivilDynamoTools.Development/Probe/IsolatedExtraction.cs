@@ -6,17 +6,18 @@ using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.Civil.ApplicationServices;
 using Autodesk.Civil.DatabaseServices;
+using CivilDynamoTools.Development.Interop;
 using CivilDynamoTools.Diagnostics.Interop;
 using CivilDynamoTools.Diagnostics.Models;
 using CivilEntity = Autodesk.Civil.DatabaseServices.Entity;
 using DBObject = Autodesk.AutoCAD.DatabaseServices.DBObject;
 using Label = Autodesk.Civil.DatabaseServices.Label;
 
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 /// <param name="Handle">One label, or null for up to MaxLabels labels from model space.</param>
 internal sealed record IsolatedOptions(
-    Handle? Handle, int MaxLabels, bool ReadGeometry, bool SwitchWorkingDatabase, bool IncludeTextShapes);
+    Handle? Handle, int MaxLabels, bool ReadGeometry, bool IncludeTextShapes);
 
 /// <summary>One label read from the isolated database. Holds drawing content.</summary>
 internal sealed class IsolatedLabel
@@ -66,7 +67,6 @@ internal sealed class IsolatedExtraction
     private SaveState? _saveState;
     private int? _externalReferences;
     private bool? _separate;
-    private bool _switchMade, _switchedNow;
     private RevisionEvidence? _evidence;
     private DatabaseContents? _contents;
     private BlockCensus? _isolatedBefore, _isolatedAfter;
@@ -86,9 +86,9 @@ internal sealed class IsolatedExtraction
 
     private IsolatedRun Execute()
     {
-        ContextFacts context = ExplodeExperiment.ReadContext(_document, ProbeHost.Dynamo).Facts;
+        ContextFacts context = ProbeEnvironment.ReadContext(_document);
         Database original = HostApplicationServices.WorkingDatabase;
-        BlockCensus? activeBefore = ExplodeExperiment.CountBlocks(_active, _failures);
+        BlockCensus? activeBefore = ProbeEnvironment.CountBlocks(_active, _failures);
         bool? fileUnchanged = null;
         AuditSnapshot activeAudit;
 
@@ -120,7 +120,7 @@ internal sealed class IsolatedExtraction
         if (fileUnchanged == false)
             Stop(IsolatedStop.SourceFileChanged);
 
-        IsolatedReport report = BuildReport(context, activeAudit, activeBefore, ExplodeExperiment.CountBlocks(_active, _failures),
+        IsolatedReport report = BuildReport(context, activeAudit, activeBefore, ProbeEnvironment.CountBlocks(_active, _failures),
             fileUnchanged, HostApplicationServices.WorkingDatabase == original);
         if (report.ActiveDrawingChanged == true && report.Stop != IsolatedStop.WorkingDatabaseNotRestored)
             report = report with { Stop = IsolatedStop.ActiveDrawingChanged };
@@ -136,8 +136,7 @@ internal sealed class IsolatedExtraction
 
     private bool ActiveChanged()
     {
-        // DBMOD is skipped while the working database is switched, because it might then describe the other database.
-        bool changed = _guard.HasObservedChange || (!_switchedNow && _guard.DbmodNow != _guard.DbmodBefore);
+        bool changed = _guard.HasObservedChange || _guard.DbmodNow != _guard.DbmodBefore;
         if (changed)
             Stop(IsolatedStop.ActiveDrawingChanged);
         return changed;
@@ -239,7 +238,7 @@ internal sealed class IsolatedExtraction
             if (ActiveChanged() || _stop != IsolatedStop.None)
                 return;
 
-            _isolatedBefore = ExplodeExperiment.CountBlocks(isolated, _failures);
+            _isolatedBefore = ProbeEnvironment.CountBlocks(isolated, _failures);
             own = new ChangeAudit(isolated);
             var steps = new StepRunner(_guard, own);
 
@@ -249,7 +248,7 @@ internal sealed class IsolatedExtraction
             if (ids is null || ActiveChanged() || _stop != IsolatedStop.None)
                 return;
 
-            if (!Phase(IsolatedPhase.ExtractText, ProbeStep.ExplodeLabel, () => ExtractText(isolated, own, steps, ids, original)))
+            if (!Phase(IsolatedPhase.ExtractText, ProbeStep.ExplodeLabel, () => ExtractText(isolated, own, steps, ids)))
                 Stop(IsolatedStop.UnexpectedError);
             if (HostApplicationServices.WorkingDatabase != original)
                 Stop(IsolatedStop.WorkingDatabaseChanged);
@@ -271,7 +270,7 @@ internal sealed class IsolatedExtraction
                         _isolatedAudit = own.Snapshot();
                         _isolatedHandles = own.HandlesAssigned;
                     }
-                    _isolatedAfter = ExplodeExperiment.CountBlocks(isolated, _failures);
+                    _isolatedAfter = ProbeEnvironment.CountBlocks(isolated, _failures);
                 }
             }
             finally
@@ -320,36 +319,16 @@ internal sealed class IsolatedExtraction
         return [id];
     }
 
-    private void ExtractText(Database isolated, ChangeAudit own, StepRunner steps, List<ObjectId> ids, Database original)
+    private void ExtractText(Database isolated, ChangeAudit own, StepRunner steps, List<ObjectId> ids)
     {
         _labels.AddRange(ids.Select(id => new IsolatedLabel { Id = id, Handle = id.Handle.ToString() }));
-        try
+        foreach (IsolatedLabel label in _labels)
         {
-            if (_options.SwitchWorkingDatabase)
-            {
-                _guard.Current = ProbeStep.SwitchWorkingDatabase;
-                _switchedNow = true;
-                HostApplicationServices.WorkingDatabase = isolated;
-                _switchMade = true;
-            }
-            foreach (IsolatedLabel label in _labels)
-            {
-                if (ActiveChanged() || _stop != IsolatedStop.None)
-                    break;
-                ExplodeOne(isolated, own, steps, label);
-            }
-        }
-        finally
-        {
-            if (_switchedNow)
-            {
-                _guard.Current = ProbeStep.SwitchWorkingDatabase;
-                HostApplicationServices.WorkingDatabase = original;
-                _switchedNow = false;
-            }
+            if (ActiveChanged() || _stop != IsolatedStop.None)
+                break;
+            ExplodeOne(isolated, own, steps, label);
         }
     }
-
     /// <summary>One transaction per label, with only that label open: the conditions under which exploding is known to work.</summary>
     private void ExplodeOne(Database isolated, ChangeAudit own, StepRunner steps, IsolatedLabel label)
     {
@@ -363,7 +342,7 @@ internal sealed class IsolatedExtraction
             }
             else if (opened is not null)
             {
-                label.Explosion = new LabelExploder(tr, _guard, steps, own, explodeBlocks: false).Explode(opened);
+                label.Explosion = new LabelExploder(tr, isolated, _guard, own, steps).Explode(opened);
                 label.Failures.AddRange(label.Explosion.Failures);
                 if (label.Explosion.Blocks.Any(b => !b.InLabelDatabase))
                     Stop(IsolatedStop.NotIsolated);
@@ -382,7 +361,7 @@ internal sealed class IsolatedExtraction
             if (ActiveChanged())
                 return;
             using Transaction tr = isolated.TransactionManager.StartTransaction();
-            label.Properties = new AnnotationReader(tr, own, explode: false, readPieces).Read(label.Id);
+            label.Properties = new AnnotationReader(tr, own, readPieces).Read(label.Id);
             label.Failures.AddRange(label.Properties.Failures.Except(label.Failures).ToList()); // this can run twice
             if (_activeLabels.TryGetValue(label.Id.Handle, out string? active) && tr.GetObject(label.Id, OpenMode.ForRead) is GeneralSegmentLabel opened)
                 label.IdenticalToActive = Describe(opened) == active;
@@ -495,6 +474,7 @@ internal sealed class IsolatedExtraction
 
     private void Discard(Database isolated, Database original)
     {
+        // This code never changes the working database. If loading ever does, disposing a database still in use could crash Civil 3D.
         try
         {
             if (HostApplicationServices.WorkingDatabase != original)
@@ -502,12 +482,12 @@ internal sealed class IsolatedExtraction
         }
         catch (Exception ex)
         {
-            _failures.Add(StepRunner.Describe(ProbeStep.SwitchWorkingDatabase, ex));
+            _failures.Add(StepRunner.Describe(ProbeStep.RestoreWorkingDatabase, ex));
         }
 
         if (HostApplicationServices.WorkingDatabase != original)
         {
-            // Disposing a database that Civil 3D is still using could crash it, so it is kept until the session ends.
+            // Kept until the session ends.
             StillInUse.Add(isolated);
             _stop = IsolatedStop.WorkingDatabaseNotRestored;
             return;
@@ -566,27 +546,25 @@ internal sealed class IsolatedExtraction
     {
         List<IsolatedLabel> attempted = _labels.Where(l => l.Explosion is not null || l.Failures.Count > 0).ToList();
         List<ExplodeTrace> traces = _labels.Select(l => l.Explosion).OfType<ExplodeTrace>().ToList();
-        List<ExplodeAttempt> attempts = traces.SelectMany(t => t.Attempts).ToList();
+        List<ExplodeAttempt> attempts = traces.Select(t => t.Attempt).ToList();
 
         return new IsolatedReport
         {
             Stop = _stop,
             Context = context,
-            Versions = ExplodeExperimentResult.Versions,
+            Versions = ProbeEnvironment.Versions,
             SaveState = _saveState,
             ExternalReferences = _externalReferences,
             DatabaseIsSeparate = _separate,
             SourceFileUnchanged = fileUnchanged,
             Evidence = _evidence,
             Contents = _contents,
-            SwitchRequested = _options.SwitchWorkingDatabase,
-            SwitchMade = _switchMade,
             WorkingDatabaseSameAtEnd = workingDatabaseSame,
             LabelsSelected = _labels.Count,
             LabelsAttempted = attempted.Count,
             LabelsWithText = _labels.Count(l => l.HasText),
-            Explosions = Tally(attempts.Select(a => (a.Level, a.Outcome))),
-            ReturnedTypes = Sum(attempts.SelectMany(a => a.Types.Select(t => ((a.Level, t.Key), t.Value)))),
+            Explosions = Tally(attempts.Select(a => a.Outcome)),
+            ReturnedTypes = Sum(attempts.SelectMany(a => a.Types.Select(t => (t.Key, t.Value)))),
             DefinitionTypes = Sum(traces.SelectMany(t => t.Blocks).SelectMany(b => b.DefinitionTypes.Select(d => (d.Key, d.Value)))),
             TextSources = Tally(traces.SelectMany(t => t.Texts).Select(t => t.Source)),
             Milliseconds = _times,

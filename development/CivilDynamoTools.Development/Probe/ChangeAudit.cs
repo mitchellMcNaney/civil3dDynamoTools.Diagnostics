@@ -1,7 +1,7 @@
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 /// <summary>
 /// Watches a drawing for changes while the probe runs. A detection aid, not a guarantee: it sees only

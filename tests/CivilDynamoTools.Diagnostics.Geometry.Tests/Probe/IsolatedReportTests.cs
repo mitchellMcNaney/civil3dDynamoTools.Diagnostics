@@ -1,4 +1,4 @@
-using CivilDynamoTools.Diagnostics.Probe;
+using CivilDynamoTools.Development.Probe;
 
 namespace CivilDynamoTools.Diagnostics.Geometry.Tests.Probe;
 
@@ -9,7 +9,7 @@ public class IsolatedReportTests
     private static readonly IsolatedReport Clean = new()
     {
         Stop = IsolatedStop.None,
-        Context = new(ProbeHost.Dynamo, true, true, true, true, 0, CommandState.None, ApartmentState.STA, 1),
+        Context = new(ApplicationContext: true, CommandActive: false, TransactionsAlreadyActive: 0, WorkingDatabaseIsActiveDrawing: true),
         ActiveAudit = Quiet,
         ActiveBlocksBefore = new(13, 2),
         ActiveBlocksAfter = new(13, 2),
@@ -70,6 +70,36 @@ public class IsolatedReportTests
         => Assert.True((Clean with { ActiveAudit = Quiet with { HandleSeedChanged = true }, ActiveBlocksAfter = null }).ActiveDrawingChanged);
 
     [Fact]
+    public void A_different_dbmod_is_a_change()
+        => Assert.True((Clean with { ActiveAudit = Quiet with { DbmodAfter = 1 } }).ActiveDrawingChanged);
+
+    [Fact]
+    public void Dbmod_that_was_already_set_is_not_a_change()
+        => Assert.False((Clean with { ActiveAudit = Quiet with { DbmodBefore = 16, DbmodAfter = 16 } }).ActiveDrawingChanged);
+
+    [Fact]
+    public void An_addition_that_was_undone_is_still_a_change()
+    {
+        IsolatedReport report = Clean with
+        {
+            ActiveAudit = Quiet with
+            {
+                Observed = new Dictionary<(ProbeStep, AuditEvent), int>
+                {
+                    [(ProbeStep.ExplodeLabel, AuditEvent.ObjectAdded)] = 3,
+                    [(ProbeStep.Closing, AuditEvent.ObjectAdditionUndone)] = 3,
+                },
+            },
+        };
+
+        string text = report.Build(3);
+
+        Assert.Contains("ACTIVE DRAWING CHANGED: yes", text);
+        Assert.Contains("ObjectAdded during ExplodeLabel: 3", text);
+        Assert.Contains("ObjectAdditionUndone during Closing: 3", text);
+    }
+
+    [Fact]
     public void An_extra_block_counts_as_a_change()
         => Assert.True((Clean with { ActiveBlocksAfter = new(14, 3) }).ActiveDrawingChanged);
 
@@ -102,6 +132,15 @@ public class IsolatedReportTests
     [Fact]
     public void An_early_stop_names_its_reason()
         => Assert.Contains("STOPPED EARLY: UnsavedChanges", (Clean with { Stop = IsolatedStop.UnsavedChanges }).Build(3));
+
+    [Fact]
+    public void Facts_that_could_not_be_read_are_unknown_rather_than_no()
+    {
+        string text = (Clean with { Context = new(null, null, null, null) }).Build(3);
+
+        Assert.Contains("Application context: unknown; command active: unknown", text);
+        Assert.Contains("Transactions already active: unknown; working database is the active drawing: unknown", text);
+    }
 
     [Fact]
     public void Geometry_that_was_not_requested_is_reported_as_not_read()

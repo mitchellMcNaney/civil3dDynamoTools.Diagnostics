@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Autodesk.AutoCAD.DatabaseServices;
 
-namespace CivilDynamoTools.Diagnostics.Interop;
+namespace CivilDynamoTools.Development.Interop;
 
 /// <summary>
 /// Asks an object's COM counterpart which database object it stands for. A handle cannot answer that, because

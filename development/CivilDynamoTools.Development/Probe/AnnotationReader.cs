@@ -2,7 +2,7 @@ using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.Civil.DatabaseServices;
 using Autodesk.Civil.DatabaseServices.Styles;
-using CivilDynamoTools.Diagnostics.Interop;
+using CivilDynamoTools.Development.Interop;
 using AcadEntity = Autodesk.AutoCAD.DatabaseServices.Entity;
 using AcadTable = Autodesk.AutoCAD.DatabaseServices.Table;
 using CivilEntity = Autodesk.Civil.DatabaseServices.Entity;
@@ -10,7 +10,7 @@ using CivilTable = Autodesk.Civil.DatabaseServices.Table;
 using DBObject = Autodesk.AutoCAD.DatabaseServices.DBObject;
 using Label = Autodesk.Civil.DatabaseServices.Label;
 
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 /// <summary>Text that might be what the drawing displays. Unproven until compared with the screen.</summary>
 internal sealed record TextCandidate(CandidateSource Source, string Text, bool PieceVisible, Point3d Position);
@@ -32,12 +32,8 @@ internal sealed class AnnotationResult
 
     public Dictionary<string, object?> Properties { get; } = new();
     public List<Dictionary<string, object?>> Components { get; } = new();
-    public List<string> LiteralOverrides { get; } = new();
     public HashSet<ProbeFlag> Flags { get; } = new();
     public List<ProbeFailure> Failures { get; } = new();
-
-    /// <summary>Null when exploding was not requested or does not apply.</summary>
-    public ExplodeTrace? Explosion { get; set; }
 
     public List<double> PieceLengths { get; } = new();
     public List<bool> PieceIsCurve { get; } = new();
@@ -45,24 +41,22 @@ internal sealed class AnnotationResult
 }
 
 /// <summary>
-/// Reads annotations without changing the drawing: everything is opened for read, exploded pieces are
-/// never added to the database, and exploding stops once any change has been observed. A step that
-/// fails is recorded and the remaining steps still run.
+/// Reads annotations without changing the drawing: everything is opened for read and nothing is exploded, so
+/// a Civil 3D label's displayed text is not available here (see LabelExploder). A step that fails is recorded
+/// and the remaining steps still run.
 /// </summary>
 internal sealed class AnnotationReader
 {
     private readonly Transaction _tr;
-    private readonly LabelExploder? _exploder;
     private readonly StepRunner _steps;
     private readonly bool _readPieces;
 
     /// <param name="readPieces">Read segment lengths, which needs COM for parcel segments.</param>
-    public AnnotationReader(Transaction tr, ChangeAudit audit, bool explode, bool readPieces = true)
+    public AnnotationReader(Transaction tr, ChangeAudit audit, bool readPieces = true)
     {
         _tr = tr;
         _steps = new StepRunner(audit);
         _readPieces = readPieces;
-        _exploder = explode ? new LabelExploder(tr, audit, _steps) : null;
     }
 
     public Dictionary<ProbeStep, (int Attempts, int Failures, double Milliseconds)> Steps => _steps.Stats;
@@ -160,7 +154,6 @@ internal sealed class AnnotationReader
         ReadLabeledObject(label, result);
         Run(ProbeStep.ReadLabelStyle, result.Failures, () => ReadLabelStyle(label, result));
         ReadTextComponents(label, result);
-        ExplodeLabel(label, result);
     }
 
     private void ReadLabeledObject(GeneralSegmentLabel label, AnnotationResult result)
@@ -315,24 +308,8 @@ internal sealed class AnnotationReader
         row["OverrideKind"] = hasField ? "ContainsFieldCode" : "LiteralText";
         result.Flags.Add(ProbeFlag.ComponentOverridden);
         result.Flags.Add(hasField ? ProbeFlag.OverrideContainsFieldCode : ProbeFlag.OverrideIsLiteralText);
-        if (!hasField)
-            result.LiteralOverrides.Add(text);
     }
 
-    // ---- Explode ----
-
-    private void ExplodeLabel(Label label, AnnotationResult result)
-    {
-        if (_exploder is null)
-            return;
-
-        ExplodeTrace trace = _exploder.Explode(label);
-        result.Explosion = trace;
-        result.Failures.AddRange(trace.Failures);
-        result.Candidates.AddRange(trace.Texts.Select(t => new TextCandidate(t.Source, t.Text, t.Visible, t.Position)));
-        if (trace.Attempts.Any(a => a.Skipped == SkipReason.ChangeObserved))
-            result.Flags.Add(ProbeFlag.ExplodeSkippedAfterChange);
-    }
     private static bool AddText(DBObject obj, CandidateSource source, AnnotationResult result)
     {
         TextCandidate? candidate = obj switch
@@ -386,10 +363,7 @@ internal sealed class AnnotationReader
             {
                 result.Flags.Add(ProbeFlag.ComponentOverridden);
                 if (!typed.Contains("<>", StringComparison.Ordinal))
-                {
                     result.Flags.Add(ProbeFlag.OverrideIsLiteralText);
-                    result.LiteralOverrides.Add(typed);
-                }
             }
 
             result.Properties["DimensionStyle"] = dimension.DimensionStyleName;
@@ -443,5 +417,6 @@ internal sealed class AnnotationReader
     private T? Run<T>(ProbeStep step, List<ProbeFailure> failures, Func<T> action) => _steps.Run(step, failures, action);
 
     private void Run(ProbeStep step, List<ProbeFailure> failures, Action action) => _steps.Run(step, failures, action);
+
     private static string PointText(Point3d p) => $"{p.X:F4}, {p.Y:F4}";
 }

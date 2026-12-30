@@ -32,6 +32,7 @@ Dynamo input
 | `CivilDynamoTools.Diagnostics` | Dynamo nodes and all Autodesk access |
 | `CivilDynamoTools.Diagnostics.Geometry` | Geometry logic with no Autodesk references |
 | `CivilDynamoTools.Diagnostics.Geometry.Tests` | Unit tests |
+| `development/CivilDynamoTools.Development` | Development-only diagnostic nodes. Not in the solution or the production package |
 
 The node assembly references no Dynamo assembly, so another host could reuse its code later.
 
@@ -44,6 +45,9 @@ The node assembly references no Dynamo assembly, so another host could reuse its
 - Manual overrides are preserved. Missing dimensions are never invented.
 - Plats can show platted (P) and measured (M) distances. When both are present, (M) is primary and
   (P) is kept as context. Ambiguous cases stay identifiable.
+- A value shown only as (P) is left out of measured arithmetic and reported as a coverage limitation. It never
+  stands in for a missing measured value. A difference between (P) and (M) is not a contradiction.
+- The displayed precision is kept separately from the value: 225.0 and 225.00 are equal but not the same.
 - Unusual differences between displayed and drawn distances are flagged for review. Scale
   corrections are never applied automatically.
 
@@ -53,6 +57,8 @@ The node assembly references no Dynamo assembly, so another host could reuse its
 | --- | --- |
 | Discrepancy consistent with rounding | Warning |
 | Discrepancy not consistent with rounding | High |
+| Two measured values for the same extent, shown to the same precision | High at any size, even 0.01 |
+| Equal values shown to different precision | Informational |
 | Likely stale or incorrect override | High |
 | Potential missing dimension | Warning |
 | Ambiguous association | Informational or coverage notice |
@@ -60,6 +66,21 @@ The node assembly references no Dynamo assembly, so another host could reuse its
 
 A 0.01 ft mismatch is a legitimate finding even when every dimension is correctly rounded. Rounding
 is the most common cause of real dimension errors, so these are always reported.
+
+**Comparisons**
+
+- A passing comparison never hides a failing one inside it. Two errors that cancel in the overall are both reported.
+- Dimensions from both sides of a line may be combined only where neither side is complete, on established extents
+  that cover every part exactly once. The result says it is mixed. Complete same-side groups are preferred.
+- Equal totals never justify a combination. Identical and contradictory duplicates are told apart, and both
+  annotations are kept.
+
+**Coverage**
+
+- A review with incomplete coverage is never reported as complete.
+- Hidden text, suppressed components, frozen layers and non-plotting annotations are handled explicitly. Being
+  visible in model space is never presented as proof of being visible on the published plat.
+- Placeholder text inside symbol blocks never silently becomes a dimension.
 
 **Protection**
 
@@ -78,15 +99,18 @@ is the most common cause of real dimension errors, so these are always reported.
 **Running**
 
 - QA must never damage or unintentionally modify a production drawing.
-- A production node, including in Dynamo Player, must reliably give fresh results without the user changing
-  a refresh input. How to do this is not decided. Results should also show when the file was saved and
-  checked, so an old result is recognizable.
+- Dynamo Player is the main way end users run QA.
+- Every run must give fresh results, without the user changing a refresh input. How to do this is not decided.
+  Results should also show when the file was saved and checked, so an old result is recognizable.
+- QA never silently reviews an outdated revision of the drawing.
+- Recommendations are advisory. QA never applies them.
 
 ## Approved decisions
 
 1. **A separate QA Core** with no Autodesk references, plus its test project. Created in Milestone 1.
 2. **Immutable snapshots.** Extraction records raw facts once. Interpretation and checks work only on
-   the snapshot, so they can be tested without Civil 3D. Snapshots are not saved automatically.
+   the snapshot, so they can be tested without Civil 3D. Snapshots are not saved automatically. Extracted facts
+   are kept apart from inferred relationships, and every value keeps its source.
 3. **A dimension graph per straight line.** Points along the line are nodes, displayed dimensions are
    edges, and a comparison is two routes between the same two points.
    - Contradictory duplicates are kept as evidence.
@@ -97,7 +121,7 @@ is the most common cause of real dimension errors, so these are always reported.
 5. **Suspicious short segments and other possible defects are preserved**, not cleaned up.
 6. **QA ships in the existing package**, targeting the .NET 10 build of Civil 3D 2026.
 7. **PDF corroboration is part of the design.** The published PDF is the final authority on what was
-   published.
+   published, and later provides the evidence of what was visible.
 8. **One node per production QA feature (permanent).** See below.
 9. **QA checks the saved drawing.** If there are unsaved changes, the check stops and asks the user to
    save. QA never saves for them. View-only changes are ignored. `DBMOD` helps detect unsaved changes but
@@ -107,6 +131,28 @@ is the most common cause of real dimension errors, so these are always reported.
 11. **QA extracts from an isolated in-memory copy of the saved drawing.** See
     [extraction](#extraction-an-isolated-database). Approved as the preferred architecture on the strength of
     one synthetic drawing. That is not approval for unrestricted production use.
+12. **Network drives: allowed for the finished application, never for development.** See below.
+
+### Development access and runtime access
+
+These are two different permissions. **One never implies the other.** This is a permanent decision.
+
+| | Claude and the development environment | The compiled application, run by a user in Civil 3D |
+| --- | --- | --- |
+| Network drives | **Prohibited**, mapped or UNC, including while developing network support | Allowed by design, because drawings are normally stored there. Not implemented yet |
+| Drawings | None, ever | The selected or active saved drawing, and separately approved dependencies |
+| Permissions used | Local files in this repository | The user's own Windows permissions |
+
+The application must never:
+
+- list network drives or scan unrelated folders
+- handle credentials or impersonate another user
+- change, save or synchronize a drawing or its references
+- upload drawing data, use cloud or external AI services, or send telemetry
+- leave temporary copies of a drawing, or store its extracted contents automatically
+
+Until network support has been investigated and validated on its own, the development nodes keep refusing anything
+that is not on a local fixed drive.
 
 ### One node per feature
 
@@ -126,8 +172,8 @@ responsibilities and independently testable parts. A later, optional `QA.RunAll`
 check and extracts the drawing data once for all of them. The immutable snapshot (decision 2) is what
 makes that sharing possible, so checks take a snapshot and never read the drawing themselves.
 
-Several diagnostic or experimental nodes are acceptable during development. `AnnotationProbe` is one of
-these and is not a model for production nodes.
+Several diagnostic or experimental nodes are acceptable during development, in the development-only assembly.
+They are not a model for production nodes.
 
 ## Extraction: an isolated database
 
@@ -236,23 +282,29 @@ the drawing had no unsaved changes. The active seed did not move during any run.
 Extracted text is what the *drawing* displays. Viewports, frozen layers and plotting can make the
 *published* plat different.
 
-## The annotation probe (temporary)
+## Development-only diagnostics
 
-`AnnotationProbe.Survey`, `Inspect`, `ExplodeTest` and `IsolatedTest` are diagnostic tools for scratch
-drawings, not the start of the QA engine. **They must not ship in the production package.**
+`Survey`, `Inspect` and `IsolatedTest` live in their own assembly and package, for synthetic scratch drawings. How
+to build and load them is in `development/CivilDynamoTools.Development/README.md`.
 
-| Part | Status | Recommendation (not yet carried out) |
-| --- | --- | --- |
-| `ExplodeTest`, `ExplodeExperiment`, `ExplodeReport`, `tools/ExplodeCommand` | **Writes to the active drawing** | Remove. Git history keeps them once committed |
-| `runExplode` on `Survey` and `Inspect` | **Can write to the active drawing if it is locked** | Remove |
-| `IsolatedTest`, `IsolatedExtraction`, `IsolatedReport` | Works | Keep for further validation, in a separate development-only assembly. Drop the working database switch |
-| `Survey`, `Inspect`, `AnnotationReader` | Reads only, once `runExplode` is gone | Keep in the same development-only assembly |
-| `LabelExploder`, `ChangeAudit`, `DrawingChecks`, `StepRunner` | Useful | Basis for the Milestone 2 extractor |
-| `ComObjectIdentity` | Useful | Keep as a safety check in tests |
-| `NumberFit`, `TextMask`, `ShareableReport` | Diagnostic only | Never use in checks |
+- The production package script deletes the old package before building, and fails if a packaged DLL contains
+  development code.
+- The production COM readers are compiled into the development assembly from the same source files. Referencing the
+  production DLL would load a second copy of it into Civil 3D.
+- `LabelExploder` refuses to explode a label unless it is in the isolated database and that database does not belong
+  to an open drawing.
 
-`IsolatedExtraction` uses helpers inside `ExplodeExperiment`, so those must be moved before it is removed.
+Removed after Milestone 0, and kept only in Git history: `ExplodeTest`, the `runExplode` options, the
+`CDTEXPLODE` commands and the working database switch. The first three could write to the active drawing.
 
+**The current revision, 4, has not been run in Civil 3D.** The live results above come from revisions 2 and 3.
+The way labels are exploded and read was kept, but the code around it was reorganized.
+
+| Part | Later use |
+| --- | --- |
+| `LabelExploder`, `ChangeAudit`, `DrawingChecks`, `StepRunner` | Basis for the Milestone 2 extractor |
+| `ComObjectIdentity` | Safety check in tests |
+| `NumberFit`, `TextMask`, `ShareableReport` | Diagnostics only. Never use them in checks |
 ## Known limitations
 
 - `ParcelTopologyReader` stops at the first unreadable object, and a parcel with no loops stops a
@@ -264,7 +316,7 @@ drawings, not the start of the QA engine. **They must not ship in the production
 - "Referenced by one parcel" is a hint, not proof, that a segment is on the plat boundary.
 - Comments in `ParcelTopologyReader` still describe confirmed behavior as unverified.
 - Older Civil 3D 2026 updates are reported to host .NET 8, which cannot load this build.
-- Dynamo may not rerun a node when only the drawing changed. Probe nodes have a `refresh` input for this.
+- Dynamo may not rerun a node when only the drawing changed. Development nodes have a `refresh` input for this.
   Production nodes need a better answer.
 - The parcel readers leave COM objects to the garbage collector. The isolated test forces a collection before
   disposing of the database. A production extractor should release them directly.
@@ -273,7 +325,7 @@ drawings, not the start of the QA engine. **They must not ship in the production
 
 The Release build gives three MSB3277 warnings: `WindowsBase`, `System.Drawing` and
 `Microsoft.VisualBasic`. They have one cause. The project uses the base .NET reference pack, while
-the Autodesk assemblies were built against the Windows Desktop versions.
+the Autodesk assemblies were built against the Windows Desktop versions. The development project gives the same three.
 
 | Assembly | Base pack | Autodesk assemblies |
 | --- | --- | --- |

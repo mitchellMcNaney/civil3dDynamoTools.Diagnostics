@@ -1,4 +1,4 @@
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 internal enum SaveState
 {

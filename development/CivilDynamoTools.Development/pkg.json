@@ -1,0 +1,21 @@
+{
+  "license": "",
+  "file_hash": null,
+  "name": "CivilDynamoTools Development Diagnostics",
+  "version": "0.0.4",
+  "description": "DEVELOPMENT ONLY. Diagnostic nodes for synthetic scratch drawings. Not for production use.",
+  "group": "",
+  "keywords": ["development", "diagnostics"],
+  "dependencies": [],
+  "host_dependencies": ["Civil 3D"],
+  "contents": "AnnotationProbe.Survey, AnnotationProbe.Inspect, AnnotationProbe.IsolatedTest",
+  "engine_version": "3.7.0.11777",
+  "engine": "dynamo",
+  "engine_metadata": "",
+  "site_url": "",
+  "repository_url": "",
+  "contains_binaries": true,
+  "node_libraries": [
+    "CivilDynamoTools.Development, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+  ]
+}

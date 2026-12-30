@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 // Fixed vocabularies used in probe results. Shareable output is built only from these names,
 // numbers and masked text, so nothing read from a drawing can reach it as a free-form string.
@@ -24,7 +24,6 @@ internal enum ProbeStep
 {
     Starting,
     CountBlocks,
-    LockDocument,
     Classify,
     ReadCommon,
     ReadLayer,
@@ -34,14 +33,13 @@ internal enum ProbeStep
     ReadLabeledObject,
     ReadSegmentPieces,
     ExplodeLabel,
-    ExplodeNestedBlock,
     ReadNestedBlockDefinition,
     ReadExplodedPiece,
     DisposePieces,
     CheckActiveDrawing,
     LoadDatabase,
     FindLabels,
-    SwitchWorkingDatabase,
+    RestoreWorkingDatabase,
     ReadGeometry,
     DisposeDatabase,
     ReadMText,
@@ -57,7 +55,7 @@ internal enum CandidateSource
 {
     ExplodedLabel,
 
-    /// <summary>Read from the definition of a block produced by exploding; positions are block-local.</summary>
+    /// <summary>Read from the definition of a block produced by exploding.</summary>
     ExplodedLabelBlockDefinition,
     MTextPlainText,
     DimensionBlock,
@@ -79,7 +77,6 @@ internal enum ProbeFlag
     LayerNotVisible,
     Annotative,
     ExternalReference,
-    ExplodeSkippedAfterChange,
     NoCandidateText,
 }
 

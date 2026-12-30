@@ -1,4 +1,4 @@
-using CivilDynamoTools.Diagnostics.Probe;
+using CivilDynamoTools.Development.Probe;
 
 namespace CivilDynamoTools.Diagnostics.Geometry.Tests.Probe;
 

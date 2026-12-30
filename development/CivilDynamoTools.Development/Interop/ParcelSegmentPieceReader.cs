@@ -1,7 +1,8 @@
 using System.Collections;
 using Autodesk.Civil.DatabaseServices;
+using CivilDynamoTools.Diagnostics.Interop;
 
-namespace CivilDynamoTools.Diagnostics.Interop;
+namespace CivilDynamoTools.Development.Interop;
 
 /// <summary>One element of a parcel segment, in the order COM lists them.</summary>
 internal sealed record SegmentPiece(string TypeName, double StartX, double StartY, double EndX, double EndY, double Length)

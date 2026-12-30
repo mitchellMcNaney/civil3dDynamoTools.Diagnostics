@@ -4,7 +4,12 @@ namespace CivilDynamoTools.Diagnostics.Models;
 /// Plain diagnostic snapshot of one AeccParcelSegmentElement, copied out of COM
 /// before any reference-counting or Dynamo formatting happens.
 /// </summary>
-public sealed class ParcelSegmentElementData
+#if CDT_DEVELOPMENT // two public types with the same name would clash in Dynamo if both packages were loaded
+internal
+#else
+public
+#endif
+sealed class ParcelSegmentElementData
 {
     public string ParcelName { get; set; } = string.Empty;
     public string? ParcelNumber { get; set; }

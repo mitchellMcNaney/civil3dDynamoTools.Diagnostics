@@ -1,12 +1,14 @@
 using System.Diagnostics;
+using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 using AcadEntity = Autodesk.AutoCAD.DatabaseServices.Entity;
 using DBObject = Autodesk.AutoCAD.DatabaseServices.DBObject;
 
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 /// <summary>Text found by exploding. Position and direction are in drawing coordinates.</summary>
+/// <param name="Level">1 = returned directly, 2 = in the returned block's definition, and so on.</param>
 /// <param name="Height">As stored; not multiplied by a block's scale.</param>
 internal sealed record ExplodedText(
     CandidateSource Source, int Level, string Kind, string Text, string RawContents, Point3d Position,
@@ -15,58 +17,40 @@ internal sealed record ExplodedText(
 /// <param name="CreatedDuringRun">The definition's handle was assigned after the run started.</param>
 /// <param name="InLabelDatabase">The definition is in the same database as the exploded label.</param>
 internal sealed record ExplodedBlock(
-    int Level, string Name, bool Anonymous, string Handle, bool CreatedDuringRun, bool InLabelDatabase, Point3d Position,
+    string Name, bool Anonymous, string Handle, bool CreatedDuringRun, bool InLabelDatabase, Point3d Position,
     double RotationDegrees, Scale3d Scale, IReadOnlyDictionary<RuntimeTypeName, int> DefinitionTypes);
 
 internal sealed class ExplodeTrace
 {
-    public List<ExplodeAttempt> Attempts { get; } = new();
+    public ExplodeAttempt Attempt { get; set; } = ExplodeAttempt.NotCalled;
     public List<ExplodedText> Texts { get; } = new();
     public List<ExplodedBlock> Blocks { get; } = new();
     public List<ProbeFailure> Failures { get; } = new();
 }
 
 /// <summary>
-/// Explodes an entity in memory and reads any text. This code never adds the pieces to the drawing and
-/// always disposes them. Whether Autodesk's Explode itself writes to the drawing is one of the things
-/// being tested, so exploding stops as soon as a change is observed in the guarded drawing.
+/// Explodes a label and reads the text of the result. Exploding a Civil 3D label WRITES to the label's
+/// database, so this refuses to work on any drawing that is open in the editor.
 /// </summary>
-/// <param name="guard">Watches the drawing that must not change.</param>
-/// <param name="own">Watches the label's own database, when that is a disposable one. Changes there are allowed.</param>
-/// <param name="explodeBlocks">False = read a returned block's definition instead of exploding it again.</param>
-internal sealed class LabelExploder(
-    Transaction tr, ChangeAudit guard, StepRunner steps, ChangeAudit? own = null, bool explodeBlocks = true)
+/// <param name="disposable">The isolated database the label must belong to. It is changed and must be thrown away.</param>
+/// <param name="guard">Watches the active drawing. Nothing is exploded once it has changed.</param>
+/// <param name="own">Watches the disposable database, where changes are expected.</param>
+internal sealed class LabelExploder(Transaction tr, Database disposable, ChangeAudit guard, ChangeAudit own, StepRunner steps)
 {
     private const int MaxLevels = 4;
 
-    private Database? _database;
-
-    public ExplodeTrace Explode(AcadEntity entity)
+    public ExplodeTrace Explode(AcadEntity label)
     {
-        _database = entity.Database;
+        RequireDisposable(label);
         var trace = new ExplodeTrace();
-        ExplodeLevel(entity, 1, trace);
-        return trace;
-    }
-
-    private ExplodeOutcome ExplodeLevel(AcadEntity source, int level, ExplodeTrace trace)
-    {
-        SkipReason? skip = level > MaxLevels ? SkipReason.DepthLimit
-            : guard.HasObservedChange ? SkipReason.ChangeObserved
-            : level > 1 && !explodeBlocks ? SkipReason.DefinitionReadInstead
-            : null;
-        if (skip is SkipReason reason)
-        {
-            trace.Attempts.Add(ExplodeAttempt.NotCalled(level, reason));
-            return ExplodeOutcome.NotAttempted;
-        }
+        if (guard.HasObservedChange)
+            return trace;
 
         using var pieces = new DBObjectCollection();
         try
         {
-            ProbeStep step = level == 1 ? ProbeStep.ExplodeLabel : ProbeStep.ExplodeNestedBlock;
             long start = Stopwatch.GetTimestamp();
-            bool succeeded = steps.Run(step, trace.Failures, () => source.Explode(pieces));
+            bool succeeded = steps.Run(ProbeStep.ExplodeLabel, trace.Failures, () => label.Explode(pieces));
             int count = pieces.Count; // before anything else touches the collection
             double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
 
@@ -78,18 +62,17 @@ internal sealed class LabelExploder(
                 if (!piece.ObjectId.IsNull)
                     alreadyInDrawing++;
             }
-            var attempt = ExplodeAttempt.Called(level, count, types, alreadyInDrawing, succeeded ? null : trace.Failures[^1].Kind, elapsed);
-            trace.Attempts.Add(attempt);
+            trace.Attempt = ExplodeAttempt.Called(count, types, alreadyInDrawing, succeeded ? null : trace.Failures[^1].Kind, elapsed);
 
             foreach (DBObject piece in pieces)
             {
                 if (piece is BlockReference block)
-                    ReadBlock(block, level, trace);
+                    ReadBlock(block, trace);
                 else
                     steps.Run(ProbeStep.ReadExplodedPiece, trace.Failures,
-                        () => AddText(piece, CandidateSource.ExplodedLabel, level, Matrix3d.Identity, trace));
+                        () => AddText(piece, CandidateSource.ExplodedLabel, 1, Matrix3d.Identity, trace));
             }
-            return attempt.Outcome;
+            return trace;
         }
         finally
         {
@@ -98,34 +81,40 @@ internal sealed class LabelExploder(
         }
     }
 
-    private void ReadBlock(BlockReference block, int level, ExplodeTrace trace)
+    /// <summary>Throws rather than reporting a failed step, because continuing could change a user's drawing.</summary>
+    private void RequireDisposable(AcadEntity label)
     {
-        // Explode before opening the definition, so that nothing extra is open during the call.
-        ExplodeOutcome outcome = ExplodeLevel(block, level + 1, trace);
-        bool readText = outcome != ExplodeOutcome.ReturnedObjects;
+        if (label.Database != disposable)
+            throw new InvalidOperationException("The label is not in the isolated database. Nothing was exploded.");
+        foreach (Document open in Application.DocumentManager)
+        {
+            if (open.Database == disposable)
+                throw new InvalidOperationException("The database belongs to an open drawing. Nothing was exploded.");
+        }
+    }
 
-        steps.Run(ProbeStep.ReadNestedBlockDefinition, trace.Failures, () =>
+    /// <summary>The block's definition holds the displayed text, so the block itself does not need exploding.</summary>
+    private void ReadBlock(BlockReference block, ExplodeTrace trace)
+        => steps.Run(ProbeStep.ReadNestedBlockDefinition, trace.Failures, () =>
         {
             var definition = (BlockTableRecord)tr.GetObject(block.BlockTableRecord, OpenMode.ForRead);
             var types = new Dictionary<RuntimeTypeName, int>();
-            trace.Blocks.Add(new ExplodedBlock(level, definition.Name, definition.IsAnonymous, definition.Handle.ToString(),
-                (own ?? guard).IsAssignedSinceStart(definition.Handle), definition.Database == _database, block.Position, Degrees(block.Rotation), block.ScaleFactors, types));
-            ReadDefinition(definition, block.BlockTransform, level + 1, types, readText, trace);
+            trace.Blocks.Add(new ExplodedBlock(definition.Name, definition.IsAnonymous, definition.Handle.ToString(),
+                own.IsAssignedSinceStart(definition.Handle), definition.Database == disposable, block.Position,
+                Degrees(block.Rotation), block.ScaleFactors, types));
+            ReadDefinition(definition, block.BlockTransform, 2, types, trace);
         });
-    }
 
     private void ReadDefinition(BlockTableRecord definition, Matrix3d transform, int level,
-        Dictionary<RuntimeTypeName, int> types, bool readText, ExplodeTrace trace)
+        Dictionary<RuntimeTypeName, int> types, ExplodeTrace trace)
     {
         foreach (ObjectId id in definition)
         {
             DBObject member = tr.GetObject(id, OpenMode.ForRead);
             Count(types, member);
-            if (!readText)
-                continue;
             if (member is BlockReference nested && level < MaxLevels)
                 ReadDefinition((BlockTableRecord)tr.GetObject(nested.BlockTableRecord, OpenMode.ForRead),
-                    transform * nested.BlockTransform, level + 1, types, readText, trace);
+                    transform * nested.BlockTransform, level + 1, types, trace);
             else
                 AddText(member, CandidateSource.ExplodedLabelBlockDefinition, level, transform, trace);
         }

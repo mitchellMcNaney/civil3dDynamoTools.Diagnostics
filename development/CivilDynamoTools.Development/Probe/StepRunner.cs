@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using AcadException = Autodesk.AutoCAD.Runtime.Exception;
 
-namespace CivilDynamoTools.Diagnostics.Probe;
+namespace CivilDynamoTools.Development.Probe;
 
 internal sealed record ProbeFailure(ProbeStep Step, FailureKind Kind, string LocalMessage);
 

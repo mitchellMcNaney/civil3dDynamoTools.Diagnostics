@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using CivilDynamoTools.Diagnostics.Probe;
+using CivilDynamoTools.Development.Probe;
 
 namespace CivilDynamoTools.Diagnostics.Geometry.Tests.Probe;
 
