@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- TEMPORARY Milestone 0 diagnostic, loaded with NETLOAD. Not part of the Dynamo package or the solution.
+       It compiles the probe source in rather than referencing the node DLL, so that loading it never puts a
+       second copy of that DLL into Civil 3D. Delete this folder when the explode question is settled. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RootNamespace>CivilDynamoTools.ExplodeCommand</RootNamespace>
+    <AssemblyName>CivilDynamoTools.ExplodeCommand.Temp</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+
+    <!-- There are no packages to restore; pointing at this folder guarantees no feed is contacted. -->
+    <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Probe\*.cs" Exclude="..\..\src\CivilDynamoTools.Diagnostics\Probe\IsolatedExtraction.cs" LinkBase="Shared\Probe" />
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Interop\ParcelSegmentPieceReader.cs" LinkBase="Shared\Interop" />
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Interop\ComTypeInspector.cs" LinkBase="Shared\Interop" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="AcCoreMgd">
+      <HintPath>$(AutoCADRoot)\AcCoreMgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AcDbMgd">
+      <HintPath>$(AutoCADRoot)\AcDbMgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AcMgd">
+      <HintPath>$(AutoCADRoot)\AcMgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AeccDbMgd">
+      <HintPath>$(Civil3DRoot)\AeccDbMgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AecBaseMgd">
+      <HintPath>$(AutoCADRoot)\ACA\AecBaseMgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

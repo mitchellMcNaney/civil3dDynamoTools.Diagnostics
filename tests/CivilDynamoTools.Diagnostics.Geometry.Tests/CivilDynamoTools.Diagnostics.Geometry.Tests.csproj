@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -16,6 +16,18 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Autodesk-free probe helpers, compiled in directly: the node project cannot be loaded without Civil 3D. -->
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Probe\ProbeVocabulary.cs" Link="Probe\Source\ProbeVocabulary.cs" />
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Probe\TextMask.cs" Link="Probe\Source\TextMask.cs" />
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Probe\NumberFit.cs" Link="Probe\Source\NumberFit.cs" />
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Probe\ShareableReport.cs" Link="Probe\Source\ShareableReport.cs" />
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Probe\ExplodeAttempt.cs" Link="Probe\Source\ExplodeAttempt.cs" />
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Probe\ExplodeReport.cs" Link="Probe\Source\ExplodeReport.cs" />
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Probe\DrawingChecks.cs" Link="Probe\Source\DrawingChecks.cs" />
+    <Compile Include="..\..\src\CivilDynamoTools.Diagnostics\Probe\IsolatedReport.cs" Link="Probe\Source\IsolatedReport.cs" />
   </ItemGroup>
 
   <ItemGroup>

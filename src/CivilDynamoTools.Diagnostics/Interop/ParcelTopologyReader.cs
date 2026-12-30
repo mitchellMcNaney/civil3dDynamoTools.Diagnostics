@@ -112,7 +112,7 @@ internal sealed class ParcelTopologyReader
     }
 
     /// <summary>Reads every parcel in the site and sets MatchingKey / ReferenceCount on all their elements.</summary>
-    private static IReadOnlyList<SiteParcel> ReadSiteParcels(Transaction tr, Site site)
+    internal static IReadOnlyList<SiteParcel> ReadSiteParcels(Transaction tr, Site site)
     {
         // key -> distinct parcels that reference it
         var referencingParcels = new Dictionary<SegmentElementKey, HashSet<ObjectId>>();
