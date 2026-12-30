@@ -55,9 +55,10 @@ The node assembly references no Dynamo assembly, so another host could reuse its
 
 | Situation | Initial severity |
 | --- | --- |
-| Discrepancy consistent with rounding | Warning |
-| Discrepancy not consistent with rounding | High |
-| Two measured values for the same extent, shown to the same precision | High at any size, even 0.01 |
+| Discrepancy compatible with rounding | Warning |
+| Discrepancy exactly at the rounding limit, which depends on how midpoints are rounded | Warning, with an explanation |
+| Discrepancy not compatible with rounding | High |
+| Different measured values for the same established extent, shown to the same precision and unit | High at any size, even 0.01. Comes before the rounding rows |
 | Equal values shown to different precision | Informational |
 | Likely stale or incorrect override | High |
 | Potential missing dimension | Warning |
@@ -65,19 +66,33 @@ The node assembly references no Dynamo assembly, so another host could reuse its
 | Unsupported annotation | Coverage notice |
 
 A 0.01 ft mismatch is a legitimate finding even when every dimension is correctly rounded. Rounding
-is the most common cause of real dimension errors, so these are always reported.
+is the most common cause of real dimension errors, so these are always reported. Severity uses a fixed rounding limit, not
+statistics.
 
 **Comparisons**
 
 - A passing comparison never hides a failing one inside it. Two errors that cancel in the overall are both reported.
-- Dimensions from both sides of a line may be combined only where neither side is complete, on established extents
-  that cover every part exactly once. The result says it is mixed. Complete same-side groups are preferred.
+- Dimensions from both sides of a line may be combined where single-side comparisons leave a dimension unchecked, even if
+  one side is complete. Extents must be established and cover every part exactly once. The result says it is mixed.
+  Same-side groups are preferred when they check the same thing. Values never influence which comparisons are made.
 - Equal totals never justify a combination. Identical and contradictory duplicates are told apart, and both
   annotations are kept.
+- If a comparison would need a choice between different values, at any precision, it is unresolved. Other comparisons
+  continue.
+- Relationships that can be checked only by subtraction are deferred. They are reported as unsupported, never as passing.
+- "Compatible with rounding" describes one comparison. It says neither that rounding is the cause, nor that the whole
+  line is consistent.
+- Arithmetic never proves which label is wrong. A High finding may suggest where to look first, and keeps all
+  contributing labels as evidence.
+- Unmarked distances count as measured, and are recorded as inferred.
+- Points within 0.05 ft (configurable) are noted as suspicious. That never connects or merges them.
+- One finding never hides another that needs its own action. Related failures are grouped, not removed.
 
 **Coverage**
 
 - A review with incomplete coverage is never reported as complete.
+- Evaluated, agreeing, established and adjustable are four separate answers. A comparison that relies on an assumed
+  extent has low confidence, never leads to a rounding recommendation, and never counts as an unqualified success.
 - Hidden text, suppressed components, frozen layers and non-plotting annotations are handled explicitly. Being
   visible in model space is never presented as proof of being visible on the published plat.
 - Placeholder text inside symbol blocks never silently becomes a dimension.
@@ -305,6 +320,7 @@ The way labels are exploded and read was kept, but the code around it was reorga
 | `LabelExploder`, `ChangeAudit`, `DrawingChecks`, `StepRunner` | Basis for the Milestone 2 extractor |
 | `ComObjectIdentity` | Safety check in tests |
 | `NumberFit`, `TextMask`, `ShareableReport` | Diagnostics only. Never use them in checks |
+
 ## Known limitations
 
 - `ParcelTopologyReader` stops at the first unreadable object, and a parcel with no loops stops a

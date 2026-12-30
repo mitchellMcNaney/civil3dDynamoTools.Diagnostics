@@ -4,13 +4,16 @@
 
 **Milestone 0: accepted as a successful feasibility investigation.** Displayed text and parcel geometry can be
 read from an isolated in-memory copy of the saved drawing without changing the active one. This was shown on one
-synthetic drawing. Unsafe experimental code is removed, and the rest is in a separate development-only package.
+synthetic drawing. Unsafe experimental code is removed, and the rest is in a separate development-only package. The
+[regression checks in Civil 3D](milestone-0-regression.md) are still open. Nothing is merged or pushed until they pass.
 
-**Milestone 1: approved in principle, implementation not started.** Its detailed design is in
-[milestone-1-proposal.md](milestone-1-proposal.md), for review.
+**Milestone 1: design approved in principle.** Steps 1 and 2 of the [design](milestone-1-proposal.md#14-steps-and-acceptance),
+the models and the [reference cases](milestone-1-reference-cases.md) as data, are authorized. The comparison algorithm is
+proposed, not implemented, and still to be reviewed independently before step 3.
 
 Baseline: 199 unit tests and three known MSB3277 warnings. The code that talks to Civil 3D has no automated tests;
 only live experiments check it.
+
 ## Milestones
 
 | # | Milestone | Done when |
@@ -81,6 +84,7 @@ None of these blocks Milestone 1. Each must be resolved before the production fe
 | --- | --- | --- |
 | Displayed extent | How to tell which length a spanning label covers, without using its number | Milestone 2 |
 | `Ratio` | Its meaning at endpoints and on reversed segments | Milestone 2 |
+| Label rounding | Each label style's rounding setting, and how Civil 3D rounds midpoints. The rounding limit assumes rounding to the nearest place | Milestone 2 |
 | Label states | Hidden and suppressed components, tags, frozen and non-plotting layers, annotation scales | Milestone 2 |
 | Symbol blocks | Placeholder and attribute text is not mistaken for a dimension | Milestone 2 |
 | Other annotation types | General line and curve labels, MText, multileaders and dimensions, also in paper space and blocks | Milestones 2 and 4 |
@@ -89,3 +93,13 @@ None of these blocks Milestone 1. Each must be resolved before the production fe
 | Build warnings | The three MSB3277 warnings are fixed or accepted | Before Milestone 2 |
 | Environments | Other computers, Civil 3D 2027, and sessions with other add-ins loaded | Before release |
 | Packaging | The QA Core DLL is included, with a new version number | Before release |
+
+## Deferred ideas
+
+- **Statistical severity** for long chains. Actual geometry in Milestone 3 is better evidence. Details are in the
+  [Milestone 1 design](milestone-1-proposal.md#8-rounding-and-severity).
+- **Contradictions that fail either way.** Report that a larger comparison fails whichever value is right (case 42).
+- **Checks by subtraction** for overlapping dimensions, such as 0–2 plus 1–3 minus 1–2 against 0–3. Until then they are
+  reported as unsupported (cases 53 and 58).
+- **Rounding consistency of a whole line.** Whether all labels can be right at once (cases 51 and 56). Proposed as an
+  [open question](milestone-1-proposal.md#15-decisions) for Milestone 1.
