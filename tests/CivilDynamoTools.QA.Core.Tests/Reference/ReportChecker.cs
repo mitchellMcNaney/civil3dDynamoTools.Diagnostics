@@ -19,17 +19,25 @@ internal enum Fault
     HiddenDifference,
     /// <summary>A comparison that needs a disputed value is neither reported nor follows from the reported ones.</summary>
     LostUnresolved,
+    /// <summary>
+    /// The established comparisons alone do not carry the information of all established ones. It may still follow from
+    /// comparisons with assumed labels, but then it has lost its confidence and possibly its severity.
+    /// </summary>
+    LostEstablishedInformation,
+    HiddenEstablishedDifference,
+    LostEstablishedUnresolved,
 }
 
 internal sealed record Problem(Fault Fault, string Text);
 
 /// <summary>
-/// Checks a short list of comparisons against the complete one. This is how the future production engine will be
+/// Checks a short list of comparisons against the complete one. This is how the production comparison finder is
 /// tested. It does not care which of several equivalent comparisons were chosen.
 /// </summary>
 /// <remarks>
-/// It says nothing about severity across equivalent lists, coverage, grouping or order. Until a production engine
-/// exists, it has only been tried on lists made by tests.
+/// <para>Equal rank alone would prove nothing. It is enough here because every listed comparison is first looked up in the
+/// complete list, so the listed rows lie inside the complete ones.</para>
+/// <para>It says nothing about severity across equivalent lists, coverage, grouping or order.</para>
 /// </remarks>
 internal static class ReportChecker
 {
@@ -50,6 +58,9 @@ internal static class ReportChecker
             for (var i = 0; i < routes.Count; i++)
                 for (var j = i + 1; j < routes.Count; j++)
                 {
+                    // This group says itself that it leaves these out. They must be reported elsewhere.
+                    if (comparison.Evaluation is ArithmeticResult { EstablishedPairsLeftOut: true }
+                        && routes[i][0].Established && routes[j][0].Established) continue;
                     // In a chain, labels of one side that show the same value and precision are interchangeable.
                     var match = allowed[Key(RowOf(analysis, routes[i], routes[j], isGroup))].FirstOrDefault();
                     if (match is null || match.Verdict != (comparison.Evaluation is ArithmeticResult ? Verdict.Evaluated : Verdict.Unresolved))
@@ -88,6 +99,17 @@ internal static class ReportChecker
                 problems.Add(new Problem(Fault.HiddenDifference, where));
             if (!SameRank(_ => true))
                 problems.Add(new Problem(Fault.LostUnresolved, where));
+
+            if (!all.Any(p => p.ReliesOnAssumedExtent)) continue;
+            if (!SameRank(p => IsEvaluated(p) && !p.ReliesOnAssumedExtent))
+                problems.Add(new Problem(Fault.LostEstablishedInformation, where));
+            foreach (var side in new[] { LineSide.A, LineSide.B })
+                if (!SameRank(p => IsEvaluated(p) && p.Labels.All(l => l.Side == side && l.Established)))
+                    problems.Add(new Problem(Fault.LostEstablishedInformation, $"{where} side {side}"));
+            if (all.Any(p => p.Fails && !p.ReliesOnAssumedExtent) && !listed.Any(p => p.Fails && !p.ReliesOnAssumedExtent))
+                problems.Add(new Problem(Fault.HiddenEstablishedDifference, where));
+            if (!SameRank(p => !p.ReliesOnAssumedExtent))
+                problems.Add(new Problem(Fault.LostEstablishedUnresolved, where));
         }
         return problems;
     }

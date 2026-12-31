@@ -3,8 +3,8 @@ using CivilDynamoTools.QA.Core.Lines;
 
 namespace CivilDynamoTools.QA.Core.Results;
 
-// These types hold and protect results. They do not calculate anything: see ComparisonArithmetic. Nothing
-// chooses which comparisons to make yet. That is proposed in docs/milestone-1-proposal.md.
+// These types hold and protect results. They do not calculate anything: see ComparisonArithmetic. Which comparisons
+// are made is decided by ComparisonFinder.
 
 /// <summary>A chain of measured dimensions, each starting where the previous one ends.</summary>
 public sealed class Route
@@ -164,6 +164,9 @@ public sealed class Comparison
                     "A contradiction needs different values with the same precision on the same established extent.", nameof(evaluation));
             case ArithmeticResult { SeverityLimitedByAssumption: true } when dimensions.All(IsEstablished):
                 throw new ArgumentException("No extent is assumed, so nothing limits the severity.", nameof(evaluation));
+            case ArithmeticResult { EstablishedPairsLeftOut: true }
+                when all.Any(r => r.Dimensions.Length > 1) || dimensions.All(IsEstablished) || dimensions.Count(IsEstablished) < 2:
+                throw new ArgumentException("There are no pairs of established labels to leave out.", nameof(evaluation));
             case ArithmeticResult { Severity: Severity.High }
                 when all.Length == 2 ? !dimensions.All(IsEstablished) : dimensions.Count(IsEstablished) < 2:
                 throw new ArgumentException("A difference that relies on an assumed extent is at most a Warning.", nameof(evaluation));

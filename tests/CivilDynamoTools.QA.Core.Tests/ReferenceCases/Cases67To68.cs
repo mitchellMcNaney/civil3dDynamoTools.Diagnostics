@@ -13,7 +13,7 @@ internal static partial class Cases
     /// <summary>The key of a label in meters ends in m.</summary>
     private static CaseLabel InMeters(this CaseLabel label) => label with { Key = label.Key + "m", Unit = LengthUnit.Meters };
 
-    // 50 ft is 15.24 m, 60.006 ft is 18.2898 m and 110.006 ft is 33.5298 m.
+    // Exactly: 50 ft = 15.24 m, 60.006 ft = 18.2898288 m and 110.006 ft = 33.5298288 m.
     private static CaseLabel[] BothUnits =>
     [
         A(0, 1, "50.00"), A(1, 2, "60.01"), B(0, 2, "110.01"),

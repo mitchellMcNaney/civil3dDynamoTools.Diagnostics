@@ -20,7 +20,8 @@ internal static class SameExtentArithmetic
         public decimal Excess => Pair.Result.Difference - Pair.Result.RoundingLimit;
     }
 
-    public static ArithmeticResult Compare(ImmutableArray<Dimension> labels)
+    /// <param name="onlyWithAssumed">Leaves out pairs in which both extents are established.</param>
+    public static ArithmeticResult Compare(ImmutableArray<Dimension> labels, bool onlyWithAssumed = false)
     {
         var classes = new Dictionary<(int DecimalPlaces, bool IsEstablished), Extremes>();
         foreach (var label in labels)
@@ -33,17 +34,21 @@ internal static class SameExtentArithmetic
         // With two labels the sign follows the order of the routes. In a larger group the order must not matter, so
         // there it follows the order of the sources.
         var keepOrder = labels.Length == 2;
-        var all = classes.Values.ToList();
+        var all = classes.ToList();
         var candidates = new List<Candidate>();
         for (var i = 0; i < all.Count; i++)
         {
-            if (all[i].FurthestApart is var (one, other)) candidates.Add(Create(one, other));
+            var (kind, values) = all[i];
+            if (IsWanted(kind.IsEstablished) && values.FurthestApart is var (one, other)) candidates.Add(Create(one, other));
             for (var j = i + 1; j < all.Count; j++)
             {
-                candidates.Add(Create(all[i].Smallest, all[j].Largest));
-                candidates.Add(Create(all[i].Largest, all[j].Smallest));
+                if (!IsWanted(kind.IsEstablished && all[j].Key.IsEstablished)) continue;
+                candidates.Add(Create(values.Smallest, all[j].Value.Largest));
+                candidates.Add(Create(values.Largest, all[j].Value.Smallest));
             }
         }
+
+        bool IsWanted(bool bothEstablished) => !(onlyWithAssumed && bothEstablished);
 
         var mostSerious = candidates
             .OrderByDescending(c => c.Pair.Result.Severity)
@@ -62,7 +67,8 @@ internal static class SameExtentArithmetic
             // Another pair can be further off than the contradiction, but the group still contains one.
             isContradiction: candidates.Any(c => c.Kind == Kind.Contradiction),
             severityLimitedByAssumption: result.SeverityLimitedByAssumption,
-            pairs: others.Prepend(deciding).Select(c => c.Pair));
+            pairs: others.Prepend(deciding).Select(c => c.Pair),
+            establishedPairsLeftOut: onlyWithAssumed && labels.Count(ComparisonArithmetic.IsEstablished) > 1);
 
         Candidate Create(Dimension one, Dimension other)
         {

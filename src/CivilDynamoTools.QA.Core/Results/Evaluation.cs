@@ -52,6 +52,7 @@ public sealed class ArithmeticResult : Evaluation
     /// </param>
     /// <param name="pairs">For labels with the same extent. See <see cref="Pairs"/>.</param>
     /// <param name="alsoShownBy">See <see cref="AlsoShownBy"/>.</param>
+    /// <param name="establishedPairsLeftOut">See <see cref="EstablishedPairsLeftOut"/>.</param>
     /// <exception cref="ArgumentException">
     /// The parts do not fit together. In particular, a difference can never be recorded as agreement or
     /// without at least a warning.
@@ -64,7 +65,8 @@ public sealed class ArithmeticResult : Evaluation
         bool isContradiction = false,
         bool severityLimitedByAssumption = false,
         IEnumerable<LabelPair>? pairs = null,
-        IEnumerable<SourceId>? alsoShownBy = null)
+        IEnumerable<SourceId>? alsoShownBy = null,
+        bool establishedPairsLeftOut = false)
     {
         if (roundingLimit <= 0) throw new ArgumentOutOfRangeException(nameof(roundingLimit));
         Guard.Defined(outcome, nameof(outcome));
@@ -90,6 +92,7 @@ public sealed class ArithmeticResult : Evaluation
         Outcome = outcome;
         Severity = severity;
         IsContradiction = isContradiction;
+        EstablishedPairsLeftOut = establishedPairsLeftOut;
         SeverityLimitedByAssumption = severityLimitedByAssumption;
         Pairs = Guard.Items(pairs ?? [], nameof(pairs));
         AlsoShownBy = [.. Guard.Items(alsoShownBy ?? [], nameof(alsoShownBy)).Distinct().Order()];
@@ -97,6 +100,8 @@ public sealed class ArithmeticResult : Evaluation
         if (!Pairs.IsEmpty && (Pairs[0].Result.SignedDifference, Pairs[0].Result.RoundingLimit, Pairs[0].Result.Outcome, Pairs[0].Result.Severity)
             != (signedDifference, roundingLimit, outcome, severity))
             throw new ArgumentException("The first pair decides, so it must have the same numbers.", nameof(pairs));
+        if (establishedPairsLeftOut && (isContradiction || Pairs.IsEmpty || Pairs.Any(p => !p.ReliesOnAssumedExtent)))
+            throw new ArgumentException("Pairs of established labels were left out, so none can be reported.", nameof(pairs));
     }
 
     /// <summary>
@@ -126,6 +131,12 @@ public sealed class ArithmeticResult : Evaluation
     /// for chains.
     /// </summary>
     public ImmutableArray<LabelPair> Pairs { get; }
+
+    /// <summary>
+    /// This group holds established and assumed labels, but only pairs with an assumed one were looked at. The
+    /// established labels have a comparison of their own, so that this one cannot change its severity or confidence.
+    /// </summary>
+    public bool EstablishedPairsLeftOut { get; }
 
     /// <summary>
     /// Labels that take no part, but show the same value for a length that does, on the same side. The finest

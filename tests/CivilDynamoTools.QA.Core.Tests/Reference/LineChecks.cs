@@ -102,14 +102,19 @@ internal static class LineChecks
         }
 
         var kept = new List<PairOfRoutes>();
-        foreach (var pair in analysis.Evaluated
-            .OrderBy(p => p.End - p.Start).ThenBy(p => p.SameExtent ? 0 : OnOneSide(p) ? 1 : p.Mixed ? 3 : 2).ThenBy(p => p.Labels.Count()))
+        // Established comparisons first, so that none is left out because it follows from an assumption.
+        foreach (var assumed in new[] { false, true })
         {
-            var ownSide = OnOneSide(pair) ? kept.Where(k => k.Labels.All(l => l.Side == pair.Left[0].Side)) : kept;
-            if (pair.SameExtent || IsNew(pair, ownSide)) kept.Add(pair);
+            foreach (var pair in analysis.Evaluated.Where(p => p.ReliesOnAssumedExtent == assumed)
+                .OrderBy(p => p.End - p.Start).ThenBy(p => p.SameExtent ? 0 : OnOneSide(p) ? 1 : p.Mixed ? 3 : 2).ThenBy(p => p.Labels.Count()))
+            {
+                var evaluated = kept.Where(k => k.Verdict == Verdict.Evaluated);
+                var ownSide = OnOneSide(pair) ? evaluated.Where(k => k.Labels.All(l => l.Side == pair.Left[0].Side)) : evaluated;
+                if (pair.SameExtent || IsNew(pair, ownSide)) kept.Add(pair);
+            }
+            foreach (var pair in analysis.Unresolved.Where(p => p.ReliesOnAssumedExtent == assumed).OrderBy(p => p.End - p.Start).ThenBy(p => p.Labels.Count()))
+                if (IsNew(pair, kept)) kept.Add(pair);
         }
-        foreach (var pair in analysis.Unresolved.OrderBy(p => p.End - p.Start).ThenBy(p => p.Labels.Count()))
-            if (IsNew(pair, kept)) kept.Add(pair);
         return kept;
     }
 }

@@ -39,6 +39,17 @@ public static class ComparisonArithmetic
             : CompareChains(line, all[0], all[1]));
     }
 
+    /// <summary>
+    /// Compares single labels with the same extent, but only the pairs in which at least one extent is assumed. For a
+    /// group whose established labels are compared separately.
+    /// </summary>
+    internal static Comparison EvaluateAssumed(IEnumerable<Route> routes)
+    {
+        var all = routes.ToImmutableArray();
+        Comparison.CheckRoutes(all);
+        return Comparison.Create(all, SameExtentArithmetic.Compare([.. all.Select(r => r.Dimensions.Single())], onlyWithAssumed: true));
+    }
+
     private static Evaluation CompareChains(DimensionedLine line, Route first, Route second)
     {
         var lengths = first.Dimensions.Concat(second.Dimensions).Select(used => new Length(used, line)).ToList();

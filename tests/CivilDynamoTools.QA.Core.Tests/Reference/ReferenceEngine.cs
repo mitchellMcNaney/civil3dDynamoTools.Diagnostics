@@ -125,14 +125,20 @@ internal partial class ReferenceEngine
         return new Analysis(line, labels, lengths, [.. pairs.Select(p => IsAlreadyKnown(p, pairs) ? p with { Verdict = Verdict.AlreadyKnown } : p)]);
     }
 
-    private static bool IsAlreadyKnown(PairOfRoutes pair, IEnumerable<PairOfRoutes> all)
+    /// <summary>
+    /// What is unresolved between established labels stays so, even if an assumed label would give the answer. Otherwise
+    /// adding an assumption would settle something established.
+    /// </summary>
+    private bool IsAlreadyKnown(PairOfRoutes pair, IEnumerable<PairOfRoutes> all)
     {
         if (pair.Verdict != Verdict.Unresolved) return false;
         var known = new RowSpan();
-        foreach (var other in all.Where(p => p.Verdict == Verdict.Evaluated && p.IsInside(pair.Start, pair.End)))
+        foreach (var other in all.Where(p => p.Verdict == Verdict.Evaluated && p.IsInside(pair.Start, pair.End) && MaySettle(p, pair)))
             known.Add(other.Row);
         return known.Contains(pair.Row);
     }
+
+    protected virtual bool MaySettle(PairOfRoutes known, PairOfRoutes pair) => pair.ReliesOnAssumedExtent || !known.ReliesOnAssumedExtent;
 
     // Input
 
