@@ -33,7 +33,7 @@ Dynamo input
 | `CivilDynamoTools.Diagnostics.Geometry` | Geometry logic with no Autodesk references |
 | `CivilDynamoTools.Diagnostics.Geometry.Tests` | Unit tests |
 | `CivilDynamoTools.QA.Core` | QA models and checks. No Autodesk, Dynamo or package references. Holds models and input checks only so far, and nothing uses it yet |
-| `CivilDynamoTools.QA.Core.Tests` | Its unit tests and reference cases |
+| `CivilDynamoTools.QA.Core.Tests` | Its unit tests, the reference cases, and the exhaustive reference implementation. That one never ships, and the production engine must not share code with it |
 | `development/CivilDynamoTools.Development` | Development-only diagnostic nodes. Not in the solution or the production package |
 
 The node assembly references no Dynamo assembly, so another host could reuse its code later.

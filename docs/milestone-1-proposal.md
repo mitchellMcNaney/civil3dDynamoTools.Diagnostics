@@ -1,7 +1,8 @@
 # Milestone 1 design: dimension arithmetic engine
 
 **Status: revision 4. Approved in principle. The production algorithm is not implemented.** Steps 1 and 2 are accepted. Step
-3, the exhaustive reference implementation, is in progress, in the test project only. See [section 14](#14-steps-and-acceptance).
+3, the exhaustive reference implementation, is done in the test project and waits for review. See
+[section 14](#14-steps-and-acceptance).
 
 The engine takes the displayed dimensions along one straight line, finds every meaningful comparison, does the
 arithmetic exactly, and reports differences and gaps. It has no Autodesk or Dynamo references and reads no drawings
@@ -32,7 +33,8 @@ also showed three things:
   without being a High contradiction (section 4).
 
 **Checked so far:** the arithmetic of the examples, and the independence of the comparisons in cases 41, 49 and 52, by
-separate calculation. The algorithm is proved on paper. It has not been run.
+separate calculation. Since step 3, the *rules* (which comparisons are allowed, their arithmetic, and coverage) have been
+run on all reference cases. The *algorithm* that chooses a short list has not been run. It is proved on paper only.
 
 ## 1. Structure and models
 
@@ -154,7 +156,8 @@ dispute, but a dispute can also be a Warning: 225.0 against 225.01.
    they use only dimensions that are allowed here. So a mixed comparison appears only where single sides leave something
    unchecked.
 5. **Unresolved.** Repeat steps 2 to 4 with the disputed dimensions included. Existing links still count. Anything
-   new needs a disputed value, so it is listed as unresolved.
+   new needs a disputed value, so it is listed as unresolved. What already follows from evaluated comparisons in the
+   same stretch is **not** listed: in case 10, the two contradictions give the result of every mixed comparison.
 
 **The start rule**
 
@@ -336,7 +339,8 @@ setting.
   at the limit, so the midpoint rule alone would make it a Warning. The first row wins. It does not apply to (P) against
   (M), to different precision or units, or to assumed extents.
 - "Compatible with rounding" never means "caused by rounding".
-- A group with more than two values shows all of them. Its severity is that of its most serious pair.
+- A group with more than two values shows all of them. Its severity is that of its most serious pair. It is a contradiction
+  if *any* pair is one, even if another pair is further off: 60.01, 60.02 and 60.5.
 
 ### Equal values with different precision
 
@@ -352,7 +356,8 @@ ignore something the drawing does say.
 
 - It applies to labels on the *same side*. Across sides, each keeps its own label, because "side A agrees with itself" must
   not depend on side B. Step 6B uses all of them together.
-- Only established extents count. An assumed label never replaces an established one.
+- Only established extents count. An assumed label never replaces an established one. If all labels on that side and extent
+  are assumed, the same rules apply among them.
 - It holds for rounding to the nearest place. If labels can be rounded up, down or truncated, the ranges need not lie inside
   each other, and the overlap of all ranges must be used instead.
 
@@ -440,7 +445,7 @@ the number of independent comparisons.
 | Conflicting records for one source | The source |
 | Unknown extent | Unused, with its reason |
 | Only a (P) value | Unused. A coverage limitation, unless a measured value has the same extent |
-| Different units | Not compared, never converted |
+| Different units | Not compared, never converted. Coverage is never full on such a line |
 | Resource limit reached | Partial coverage, naming the limit |
 
 ## 10. Identity and order
@@ -454,6 +459,9 @@ the number of independent comparisons.
 
 It lives permanently in the test project. It is slow and simple on purpose, for lines of up to about 8 points and 14
 dimensions. It shares only the input models with the engine, no selection or eligibility code.
+
+**Implemented** in `tests/CivilDynamoTools.QA.Core.Tests/Reference`. What it showed, and its limits, are in
+[testing.md](testing.md#exhaustive-reference-implementation).
 
 **How it works:** list every route between every two points by plain recursion. Pair up all routes with the same ends. Keep
 the pairs that the written rules allow, and mark those that need a disputed value.
@@ -495,7 +503,8 @@ Unnecessary comparisons are counted and reported, not treated as failures.
 Large lines cannot be checked exhaustively. For those, a second simple check adds up from each start point and confirms
 that every dimension it can reach fits, one side at a time.
 
-**Deliberate faults.** Make each change once by hand and record which test fails:
+**Deliberate faults.** These are now permanent tests of the reference implementation. In step 5 the production engine needs
+its own:
 
 - use only the last common start (the revision 1 error)
 - treat an earlier point as if it always leads to a later one

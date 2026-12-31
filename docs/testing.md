@@ -9,9 +9,10 @@ How the QA Core is tested, what the tests show today, and what is planned. Comma
 | --- | --- | --- |
 | `Diagnostics.Geometry.Tests` | The existing geometry and diagnostic logic works | Anything about Civil 3D, which only live checks can |
 | `QA.Core.Tests/Models` | The models keep values exactly, reject malformed input, keep drawing defects, and refuse misleading results | That anything produces correct results |
-| `QA.Core.Tests/ReferenceCases` | The expected results are complete and written without mistakes | **That any engine gives these results. There is no engine yet** |
+| `QA.Core.Tests/ReferenceCases` | The expected results are complete and written without mistakes | That any engine gives these results |
+| `QA.Core.Tests/Reference` | A slow, exhaustive implementation gives these results, and agrees with a second method on every small layout | **Anything about a production engine. There is none yet** |
 
-One test, `The_engine_gives_the_expected_results`, is skipped on purpose. It keeps the missing engine visible in every
+One test, `The_engine_gives_the_expected_results`, is skipped on purpose. It keeps the missing *production* engine visible in every
 run. Replace it when the engine exists, and never turn it into an empty passing test.
 
 Many reference tests run once per case, so the number of tests is much larger than the number of rules they check.
@@ -39,43 +40,134 @@ the document, then to the data. Never copy an expected result from the output of
 **Comparisons marked `OrEquivalent`** can be replaced by others that say the same. A test of an engine must check that the
 information is the same in that stretch, not that the routes are identical.
 
-## Planned: exhaustive reference implementation (step 3, not authorized yet)
+## Exhaustive reference implementation
 
-A second, slow and simple implementation will list *every* allowed comparison on small lines. It will share only the input
-models with the engine. The checks are described in [the design](milestone-1-proposal.md#11-exhaustive-reference-implementation).
-In short, for every stretch of every generated line:
+`Reference/` holds a second, slow and simple implementation of the written rules. It lists **every** allowed comparison on a
+small line, instead of choosing some. It is the standard for the future production engine, never ships, and may share only
+the input models with it. **There is no production engine yet, so nothing has been compared with one.**
 
-- nothing the engine lists is false or not allowed
-- the engine's list carries the same information as the complete list
+| File | Contents |
+| --- | --- |
+| `ReferenceEngine.cs` | Every route by plain recursion, every pair of routes, the rules, and exact arithmetic |
+| `ReferenceEngine.Coverage.cs` | Coverage, reasons for what was not checked, suggested review locations |
+| `RowSpan.cs` | Counts independent comparisons, in whole numbers |
+| `ReportChecker.cs` | Checks a short list of comparisons against the complete one. For step 5 |
+| `HandCaseCheck.cs` | Compares the result with a hand-worked case |
+| `SecondMethod.cs` | Finds the number of comparisons and their rank without listing any route |
+
+**Every comparison gets one of four answers**
+
+| Answer | Meaning |
+| --- | --- |
+| Evaluated | Compared, with exact totals, limit and severity |
+| Unresolved | Needs a choice between different values |
+| Already known | Needs such a choice too, but the result follows from evaluated comparisons in the same stretch |
+| Ineligible | Mixed, with an assumed extent |
+
+Relationships that need subtraction are *unsupported*. They are counted through closed loops and reported for the whole line.
+
+**Why counting is enough.** A comparison is a row with +1 for each label on the left and −1 for each on the right. Its
+difference is that row times the displayed values. If one row is a combination of others, so is its difference, whatever the
+values are. If a short list contains only rows of the complete list and has the same rank, nothing is lost. The count uses
+whole numbers of any size, so there is no rounding and no tolerance. Labels with the same extent are linked by their own
+rows, so it does not matter which one stands for them.
+
+Rank says nothing about severity, confidence, coverage or usefulness. See
+[the design](milestone-1-proposal.md#what-rank-does-and-does-not-show).
+
+### How it was checked
+
+| Evidence | Lines | Shows |
+| --- | --- | --- |
+| Hand-worked cases | 91 | All agree: comparisons, totals, limits, severity, confidence, unresolved, unchecked, coverage, suggested review |
+| Five points, every layout | 59,049 (590,490 stretches) | The second method finds the same number of comparisons, and the same rank in every stretch |
+| Four points, every layout, with equal and with contradicting sides | 2 × 4,096 (24,576 stretches each) | The same |
+| Random, fixed seeds | 5,000 | The same, with the situations below |
+| Values on every five-point layout | 5 × 59,049 | Exact labels agree. Rounded ones never exceed the limit. Differences equal the errors put in |
+| Changes that must not matter | 9 kinds, on 5,091 lines each | Order, direction, side names, position, unused points, repeated records, other groups |
+| Deliberate mistakes | 14 in rules, 7 in reporting | Each caught by the case chosen for it beforehand. 9 of the 14 are about choosing comparisons, and the second method catches those too |
+
+**Restrictions of the generated lines**
+
+- *Five points:* 10 possible extents, each with no label, one on A or one on B: 3¹⁰. *Four points:* 6 extents, each with
+  none, A, B or both: 4⁶. All extents are established and all sides known.
+- They cover every **layout** under these restrictions. They do **not** cover every combination of values.
+- *Random:* 6 to 8 points and 4 to 14 labels, in one unit. This is a sample.
+- The layout is generated first. Values come from true positions and errors, from a separate series of random numbers.
+
+**Situations in the random lines.** A test requires at least 100 lines of each:
+
+| Situation | Lines | Situation | Lines |
+| --- | --- | --- | --- |
+| Several labels on one side and extent | 3,267 | Mixed comparison | 1,716 |
+| Contradiction on one side | 873 | Mixed, but not allowed | 1,574 |
+| Contradiction between sides | 1,075 | Unresolved | 933 |
+| Different precision in one comparison | 3,448 | Exactly at the limit | 453 |
+| Unknown side | 2,245 | Same value on different extents | 788 |
+| Assumed extent | 2,576 | Needs subtraction | 155 |
+
+### What the work found
+
+- **A mistake in the reference implementation.** Cases 10, 15 and 54 came out as partial coverage. It called every comparison
+  with a disputed value unresolved, even if its result was already known. The hand-worked results were right and did not change.
+- **The first design fails on 192 of the 59,049 layouts**, 2 of them with labels on side A only. Every one reduces to the six
+  extents of case 41: 0–2, 0–3, 1–2, 1–3, 2–4 and 3–4. So case 41 is the only kind of counterexample with five points under
+  these restrictions, and there is none with four.
+- **Three points the design left open:** several assumed labels on one side and extent, a group with a contradiction and an
+  even larger difference, and coverage of a line with two units. The answers are now in the design, for review.
+
+### What it does not show
+
+- **Tests are evidence, not proof.** Longer lines are only sampled.
+- **The production algorithm has not been run.** Its proof still rests on paper and on the reviewer's one-sided experiment.
+- **Whether all labels can be right at once** (step 6B) is not checked. Cases 59a to 59d and 63b pass everything here. The
+  property is called `PassesLocalChecks` for that reason.
+- **The second method** shares the written rules and `RowSpan` with the first. It cannot find a rule that both
+  misunderstand. Only the hand-worked cases can. It does not look at arithmetic or severity.
+- The hand-worked cases and the reference implementation were written by the same author. An independent review of the
+  cases is therefore still valuable.
+- Two units on one line are covered only by case 25.
+- `ReportChecker` has been tried on complete, reduced and faulty lists, but not on a production result. Grouping, order,
+  identities and resource limits belong to production and are not covered.
+
+### When a generated line fails
+
+The test prints the seed or layout number, the original line, and the smallest version that still fails, in the notation of the
+reference cases. Then:
+
+1. Work out the smallest line **by hand**.
+2. Decide what is wrong: the design, the implementation, or an expected result.
+3. Add the line as a reference case, and only then fix it. **Never change an expected result to match an implementation.**
+
+### Time
+
+Measured on 2026-12-31 on a computer with 14 logical processors. The tests run at the same time, so the parts add up to more
+than the total.
+
+| Part | Time |
+| --- | --- |
+| All QA Core tests | 1.5 minutes |
+| Without `Category=Exhaustive` | 1 s, plus startup |
+| Second method, 59,049 layouts | 6 s |
+| Values on every layout | 25 s |
+| Coverage, and reports, 67,241 lines each | 16 s and 17 s |
+| One line with every extent labeled: 8 points, 9 points | 0.1 s for 1,452 comparisons, 0.5 s for 5,428 |
+| 200 labels on one extent | 0.1 s for 19,900 pairs |
+
+Nothing was reduced to save time. The reference implementation refuses lines with more than 256 routes between two points,
+instead of cutting them short. It cannot compare 10,000 labels on one extent, which are 49,995,000 pairs. The
+[design](milestone-1-proposal.md#12-complexity-and-performance) describes how production can avoid that.
+
+## Planned for the production engine (step 5)
+
+For every stretch of every line above, using `ReportChecker`:
+
+- nothing it lists is false or not allowed
+- its list carries the same information as the complete list
 - if any allowed comparison fails, a listed one in the same stretch fails
 
-It is not enough that *some* finding exists somewhere on the line.
-
-**Generated lines and their restrictions**
-
-| Set | Lines | Restrictions |
-| --- | --- | --- |
-| Five points | 3¹⁰ = 59,049 | 10 possible extents. Each has no label, one on A, or one on B. Never both |
-| Four points | 4⁶ = 4,096 | 6 possible extents. Each has no label, one on A, one on B, or one on each |
-| Random | Fixed number, fixed seeds | 6 to 8 points, up to 14 labels. Includes unknown sides, assumed extents, different values on one side and extent, different precision |
-
-- In the first two sets every extent is established, every side is known, and no side shows an extent twice. They cover
-  every *layout* under those restrictions, not every combination of values. Values are assigned afterwards: correct ones,
-  then one or more errors.
-- Longer lines are only sampled.
-- **Testing every small case is strong evidence, not a proof.** The proof in the design is separate and still needs an
-  independent review.
-
-**Further checks**
-
-- **Order and direction:** shuffled labels and reversed lines give identical results.
-- **Smallest failing example:** when a check fails, labels and then points are removed one at a time while it still fails.
-  The rest is printed in the notation of the reference cases, with the seed.
-- **Deliberate faults:** known mistakes are put back to prove that a test catches them. First is the original
-  last-common-start rule, which case 41 must catch. The full list is in the design.
-
-These three methods stay independent: hand-worked cases, exhaustive comparison, and deliberate faults. A mistake in one
-should not be able to hide in another.
+It is not enough that *some* finding exists somewhere on the line. The deliberate mistakes that exist only in production, such
+as a wrong start rule, wrong grouping or an order that depends on the input, are tested then.
 
 ## Checking the data tests themselves
 
