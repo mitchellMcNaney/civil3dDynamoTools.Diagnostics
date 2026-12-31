@@ -47,6 +47,8 @@ public enum CoverageLimitationKind
     UnresolvedComparison,
     /// <summary>Compared, but only by relying on this assumed extent. That does not count as full coverage.</summary>
     AssumedExtent,
+    /// <summary>The search stopped at a limit that protects the computer. Comparisons may be missing.</summary>
+    ResourceLimit,
 }
 
 /// <summary>One reason why a line was not fully checked, with the labels or the stretch it concerns.</summary>

@@ -12,4 +12,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- For the resource limits, which are not part of the public API. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="CivilDynamoTools.QA.Core.Tests" />
+  </ItemGroup>
+
 </Project>
