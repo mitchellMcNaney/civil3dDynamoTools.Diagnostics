@@ -191,4 +191,38 @@ internal static class Layouts
         }
         return (line.Show(positions, errors), positions);
     }
+
+    public const int CrowdedCount = 20_000;
+
+    /// <summary>
+    /// 4 to 6 points and 6 to 12 labels. Disputes, assumed extents and unknown sides often meet on one line, which is rare in
+    /// <see cref="Random"/>. One label in five is off by 0.01.
+    /// </summary>
+    public static TestLine Crowded(int seed)
+    {
+        var dice = new Dice(seed + 2_000_000);
+        var points = 4 + dice.Next(3);
+        var count = 6 + dice.Next(7);
+        var labels = ImmutableArray.CreateBuilder<CaseLabel>();
+        while (labels.Count < count)
+        {
+            var from = dice.Next(points - 1);
+            var to = from + 1 + dice.Next(points - from - 1);
+            if (labels.Count > 0 && dice.Chance(30))
+            {
+                var like = labels[dice.Next(labels.Count)];
+                (from, to) = (like.From, like.To);
+            }
+            var side = dice.Chance(15) ? LineSide.Unknown : dice.Chance(50) ? LineSide.A : LineSide.B;
+            labels.Add(new CaseLabel($"{(side == LineSide.Unknown ? "U" : side)}{from}-{to}#{labels.Count}", side, from, to, "0.00")
+            {
+                Status = dice.Chance(30) ? ExtentStatus.Assumed : ExtentStatus.Established,
+            });
+        }
+
+        var positions = new decimal[points];
+        for (var i = 1; i < points; i++) positions[i] = positions[i - 1] + 5m + dice.Next(10_000) / 100m;
+        return new TestLine([.. Enumerable.Range(0, points).Select(i => (i, 0.0))], labels.ToImmutable())
+            .Show(positions, [.. labels.Select(_ => dice.Chance(20) ? dice.Chance(50) ? 0.01m : -0.01m : 0m)]);
+    }
 }

@@ -7,7 +7,7 @@ namespace CivilDynamoTools.QA.Core.Tests.ReferenceCases;
 
 /// <summary>
 /// Checks that the reference data is complete, well formed and copied without mistakes. A pass here says
-/// NOTHING about whether any engine gives these results: there is no engine yet.
+/// NOTHING about whether the production code gives these results. For the comparisons, see HandCaseDiscoveryTests.
 /// </summary>
 /// <remarks>
 /// The sums below check numbers that were written by hand against the labels that the same case names. They
@@ -25,9 +25,6 @@ public class ReferenceCaseDataTests
         [.. Keys(route).Select(key => c.Labels.First(label => label.Key == key))];
 
     // Completeness
-
-    [Fact(Skip = "Not implemented. Choosing the comparisons is Milestone 1 step 5 and needs approval first.")]
-    public void The_engine_gives_the_expected_results() => throw new NotImplementedException();
 
     [Fact]
     public void All_68_numbers_are_present_once_and_match_the_document()
