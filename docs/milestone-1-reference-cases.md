@@ -6,8 +6,8 @@ data is synthetic.
 **What produces them today**
 
 - The [exhaustive reference implementation](testing.md), in the test project: everything except step 6B.
-- The production arithmetic (step 4): totals, limits, severity and confidence of each comparison, **if the comparison is
-  given to it**. Nothing in production chooses comparisons or judges a line yet.
+- Production (steps 4 and 5): every comparison and its result, what is unresolved, and which labels are not compared.
+- **Not in production yet:** coverage, issues, suggested review locations, and whether a line passes (step 6).
 - Results marked **step 6B** are expected later. Nothing produces them.
 
 **Changed since the first version:** the results of 31, 38 and 40. Case 21 is split into six, and 40 into two. Cases 41 to
@@ -28,7 +28,8 @@ partial instead of full. See [the decisions](milestone-1-proposal.md#15-decision
 - "Unresolved" and "not evaluated" are never agreements.
 - Suggested review locations are listed only where that is the point of the case.
 - **(or equivalent)** marks a comparison for which another choice of routes would be just as valid. All others must appear
-  exactly as shown, except that either of two identical labels on one side may stand for both.
+  exactly as shown, except that either of two identical labels on one side may stand for both. In an unresolved comparison, any
+  of the disputed labels may be named in the route, because all of them are listed as disputed.
 
 The same cases exist as test data in `tests/CivilDynamoTools.QA.Core.Tests/ReferenceCases`. That also names every label in
 every comparison. How it is checked is in [testing.md](testing.md#reference-cases).
@@ -182,8 +183,8 @@ In 59 to 63b, "impossible" and "midpoint dependent" are **step 6B** results. The
 
 ## Units and assumed extents
 
-In 67, stations are in feet and m marks a label in meters. 50 ft is 15.24 m, 60.006 ft is 18.2898 m, and 110.006 ft is
-33.5298 m. A line with two units never has full coverage.
+In 67, stations are in feet and m marks a label in meters. Exactly, 50 ft = 15.24 m, 60.006 ft = 18.2898288 m, and
+110.006 ft = 33.5298288 m. A line with two units never has full coverage.
 
 | # | Input | Expected | Coverage | Conf. | Why |
 | --- | --- | --- | --- | --- | --- |

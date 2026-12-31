@@ -1,7 +1,7 @@
 # Milestone 1 design: dimension arithmetic engine
 
-**Status: revision 5. Approved in principle.** Steps 1 to 3 are accepted. Step 4, the arithmetic for comparisons that something
-else has chosen, is done and waits for review. **Production cannot choose comparisons or judge a line yet.** See
+**Status: revision 6. Approved in principle.** Steps 1 to 4 are accepted. Step 5, which finds the comparisons on a line and has
+them evaluated, is done and waits for review. **Production cannot judge a line yet:** that needs steps 6 and 6B. See
 [section 14](#14-steps-and-acceptance).
 
 The engine takes the displayed dimensions along one straight line, finds every meaningful comparison, does the
@@ -13,6 +13,9 @@ The expected results are in [milestone-1-reference-cases.md](milestone-1-referen
 **Changed in revision 2:** the comparison algorithm and its proof (sections 3 to 5), what completeness means (section 6),
 how findings are grouped (section 7), deterministic severity only (section 8), separate coverage and confidence
 (section 9), and an exhaustive reference implementation for testing (section 11).
+
+**Changed in revision 6:** the comparison finder is [described as built](#the-finder-as-implemented), with its differences from the
+earlier text. Labels with assumed extents can never change an [established result](#assumed-extents-in-the-search).
 
 **Changed in revision 5:** differences that rely on an [assumed extent](#assumed-extents) are at most a Warning, assumed
 extents cannot complete the coverage (section 9), and the [arithmetic](#the-arithmetic-as-implemented) is described as built.
@@ -37,8 +40,8 @@ also showed three things:
 
 **Checked so far:** the arithmetic of the examples, and the independence of the comparisons in cases 41, 49 and 52, by
 separate calculation. Since step 3, the *rules* (which comparisons are allowed, their arithmetic, and coverage) have been
-run on all reference cases, and since step 4 the production arithmetic agrees with them. The *algorithm* that chooses a short
-list has not been run. It is proved on paper only.
+run on all reference cases, and since step 4 the production arithmetic agrees with them. Since step 5, the *algorithm* that
+chooses a short list has been compared with the complete list [in every stretch of every generated line](testing.md#comparison-finder).
 
 ## 1. Structure and models
 
@@ -147,8 +150,8 @@ dispute, but a dispute can also be a Warning: 225.0 against 225.01.
 
 **Steps**
 
-1. **Same extent.** Compare all dimensions with the same established extent, on any side, as one group. A dimension with
-   an assumed extent is compared separately, so it cannot lower the confidence of the others. From here on, equal values
+1. **Same extent.** Compare all dimensions with the same established extent, on any side, as one group. If some extents are
+   assumed, a second comparison covers the pairs that involve them, so they cannot change the first one. From here on, equal values
    on the same extent and side count as one dimension, with the finest precision shown
    ([why](#equal-values-with-different-precision)).
 2. **Each side alone.** Apply the start rule below to side A, then to side B. This finds overalls against subtotals and
@@ -176,6 +179,54 @@ point with the lower identity, so a reversed line gives the same result.
 between. Both are compared, and 0–4 gives the 0.01 difference. If all six dimensions are on one side, the start rule gives
 the same: at point 4 it compares from start 1, then from start 0, because 0 cannot reach 1.
 
+### The finder as implemented
+
+`ComparisonFinder.Find(line)` in `src/CivilDynamoTools.QA.Core/Discovery` returns a `ComparisonSearch`: the comparisons with their
+results, the labels that were not compared, and the relationships that nothing checks, with the reason. It is **not** a result
+for the line, and it does not say "pass".
+
+| File | Answers |
+| --- | --- |
+| `ComparisonFinder` | What is done with the line as a whole: direction, one search per unit, established labels first |
+| `UnitSearch` | In which order the steps above run, and what is already known |
+| `SelectionRules` | Which chains to compare: the start rule, side against side, a label of unknown side |
+| `Network`, `ChainTree` | Which labels meet at a point, and the best chain between two points |
+| `ChainLength` | Which labels count as one length, and whether it is disputed |
+| `KnownRelations` | Whether one comparison follows from others, exactly |
+| `LabelLoops` | Which labels nothing else describes, and how many relationships exist |
+| `SearchLimits` | When to stop |
+
+**What decides between chains.** Fewest assumed extents, then fewest disputed ones, then fewest labels, then a fixed order.
+Displayed values are read in one place only, to find out whether labels *of the same extent* differ. That decides which
+chains need a choice (step 5 above). No other value has any influence, and a test changes all of them to show it.
+
+**Differences from the text above**
+
+| Difference | Why |
+| --- | --- |
+| Whether an unresolved comparison already follows from others is calculated, not taken from the links | The links alone listed comparisons as unresolved although their result was known |
+| From each start, the search ends at the first point that every chain passes | Everything beyond it was found from that point. Without this, 1,000 places with two ways around took 25 times as long |
+| All parts were tested together, not one after the other | They share the network and the links, so a part alone has no separate result. The checks for each part still ran separately |
+
+**It lists some comparisons that follow from others**, about 5% on the five-point layouts. The start rule compares from a start
+whenever *that start* leads to nothing that settles it, although a combination of other starts might. The mixed step also cannot
+use links through a length on which the sides differ. Such a comparison is correct and hides nothing. Removing it would need the
+exact calculation at every step, and would sometimes remove the only High one. With errors of 0.01, that is so on 334 of the
+59,049 five-point layouts. So it stays.
+
+#### Assumed extents in the search
+
+The search runs twice: first as if labels with assumed extents did not exist, then with them. The second run only adds. So removing
+every assumed label leaves the established comparisons exactly as they were: same routes, evidence, numbers, severity and
+confidence. A test checks that on every line.
+
+- **One group for established and assumed labels was tried and rejected.** A comparison has one confidence. An assumed label would
+  have lowered an agreement between established ones to low confidence. There are now two comparisons, and the second says that
+  it leaves out the established pairs.
+- **An established question stays open.** A1 shows 50.00 and 50.02, B2 shows 60.00, and B1–2 shows 110.00, so A1 + B2 against B1–2
+  is unresolved. An assumed 50.00 on B1 would give the answer by arithmetic. The comparison is still listed as unresolved,
+  because removing the assumption would bring it back. The reference implementation follows the same rule since this step.
+
 ## 5. Proof
 
 **Claim.** For any stretch of the line, the difference of every allowed comparison in that stretch can be calculated from
@@ -192,7 +243,10 @@ before *v*.
 4. Adding everything up gives the difference between the two routes. Every comparison used lies between *u* and *v*.
 
 **Side against side.** If the two sides share a point between *u* and *v*, split there and treat each part separately.
-Otherwise the stretch was compared directly, and any other route on the same side is covered by the start rule.
+Otherwise the stretch was compared directly, and any other route on the same side is covered by the start rule. That holds only
+if the comparison used no disputed dimension. If it did, knowing its result says nothing about the undisputed routes of that side,
+so they still have to be compared. The first version of the finder missed that condition
+([how it was found](testing.md#what-the-work-found-1)).
 
 **Mixed.** The start rule applies again. Links carried over from steps 1 to 3 are comparisons whose differences are
 already known, between routes that are also allowed here. Without that condition the proof would fail: a link that relies
@@ -205,7 +259,8 @@ are not listed (section 8).
 
 **Independent evidence.** A reviewer compared the start rule with a full enumeration on all 1,024 single-side layouts of five
 points, in all 10,240 stretches. There was no difference. That supports the start rule on one side. It says nothing about two
-sides, mixed chains, disputes, assumed extents, unknown sides, several labels on one extent, longer lines, or severity.
+sides, mixed chains, disputes, assumed extents, unknown sides, several labels on one extent, longer lines, or severity. Except for
+severity, step 5 has [since tested these too](testing.md#comparison-finder), longer lines only as a sample.
 
 ## 6. What "complete" means
 
@@ -548,8 +603,8 @@ Unnecessary comparisons are counted and reported, not treated as failures.
 Large lines cannot be checked exhaustively. For those, a second simple check adds up from each start point and confirms
 that every dimension it can reach fits, one side at a time.
 
-**Deliberate faults.** These are now permanent tests of the reference implementation. In step 5 the production engine needs
-its own:
+**Deliberate faults.** These are permanent tests of the reference implementation. Production has
+[its own list](testing.md#deliberate-mistakes-in-production):
 
 - use only the last common start (the revision 1 error)
 - treat an earlier point as if it always leads to a later one
@@ -591,8 +646,13 @@ not counted. Rows of adjoining lots with nested subtotals and overalls meet this
 The fifth case shows the cost of the correction: more comparisons than dimensions. It is artificial. If one label is wrong
 there, 30 comparisons fail and form one issue.
 
-Two seconds each remains a goal, not a reason to drop anything. A limit of 100,000 comparisons per line protects against
-running away. Reaching it gives partial coverage and says so.
+**Measured in step 5:** all of these give exactly the expected number, each within two seconds. [The measurements](testing.md#time)
+include harder lines. Two shapes were much too slow at first, and the design had not foreseen either: many places with two ways
+around, and many totals that *end* at the same point. Both are fixed without changing any result.
+
+**Limits per line:** 100,000 comparisons considered, 10,000,000 labels in their chains, and 20,000 points. No realistic line comes
+near them. When one is reached, the search stops, keeps what it found, and says that it is incomplete. Established labels are
+searched first, so assumed ones never use up the limit.
 
 **Large groups without comparing every pair.** The limit for two labels depends only on their precisions. So for each
 precision, only the smallest and the largest value matter:
@@ -625,8 +685,8 @@ in [all small groups tested](testing.md#production-arithmetic).
 | 1 | Projects, models, input checks | Bad input is rejected with a reason. No Autodesk reference. No way from `double` to a displayed value | Accepted |
 | 2 | All reference cases as data | The user has reviewed them. Not reported as passing | Accepted |
 | 3 | Exhaustive reference implementation, in the test project | It agrees with the hand-calculated cases. **The user has reviewed it before the engine is written** | Accepted |
-| 4 | Arithmetic, rounding, severity | Section 8 results for comparisons entered by hand | For review |
-| 5 | Comparison finder: same extent, one side, two sides, mixed, unresolved | Each part passes "nothing false" and "nothing lost" on all generated lines before the next begins | Not authorized |
+| 4 | Arithmetic, rounding, severity | Section 8 results for comparisons entered by hand | Accepted |
+| 5 | Comparison finder: same extent, one side, two sides, mixed, unresolved | It passes "nothing false" and "nothing lost" on all generated lines, and finds what the hand-calculated cases list | For review |
 | 6 | Coverage, confidence, issues, order | All reference cases pass, except for consistency | Not authorized |
 | 6B | [Whether all labels can be right at once](milestone-1-consistency-design.md) | Its own acceptance list. Only now can a line pass | Design only |
 | 7 | Remaining deliberate faults, stress cases | Each fault is caught. Times are reported | Not authorized |
@@ -645,16 +705,10 @@ in [all small groups tested](testing.md#production-arithmetic).
 | 3a | Equal values with different precision count once, with the finest precision ([limits](#equal-values-with-different-precision)) | 55a |
 | 3b | An assumed label never disputes, replaces or blocks an established one. They are compared with low confidence, and the line cannot pass | 57, 61 |
 | 3c | A difference that relies on an assumed extent is at most a Warning, whatever its size. Its size, limit and outcome are kept | 61b, 68 |
-| 3d | Assumed extents do not establish full coverage | 31, 46 |
+| 3d | Assumed extents do not establish full coverage. It is full only if it would also be full without them. Full coverage alone never means a pass | 31, 46, 57, 61b, 68 |
 | 3e | Several assumed labels on one side and extent are compared with each other. A group is a contradiction if any pair is one. Units are compared separately, and such a line never has full coverage | 67, 68 |
+| 3f | Removing every assumed label leaves the established comparisons unchanged. Established and assumed labels may share a group only if that holds. [It does not](#assumed-extents-in-the-search), so they are separate | 57, 68b |
 | 4 | Relationships that need subtraction are deferred, reported as unsupported and never as passing | 53, 58 |
 | 5 | The contradiction rule comes before the midpoint rule | 21a |
 | 6 | Step 6B will check whether all labels of a line can be right at once. Designed now, implemented later. `LineAssessment` will then require its answer, and only "possible" allows a pass | 51, 56, 59, 62, 63 |
 | 7 | Statistical severity stays deferred | 38, 39 |
-
-**To confirm**
-
-- **Meaning of 3d.** The decision is read as: coverage is full only if it would also be full without the assumed labels. That
-  changes cases 31 and 46 to partial, but not 57 and 61b.
-- **Groups with assumed labels.** Step 1 of [section 4](#4-revised-algorithm) compares an assumed label separately. The arithmetic
-  can also take established and assumed labels as one group, without losing anything. That would be simpler for step 5.

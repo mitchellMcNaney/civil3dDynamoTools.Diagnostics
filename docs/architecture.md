@@ -32,7 +32,7 @@ Dynamo input
 | `CivilDynamoTools.Diagnostics` | Dynamo nodes and all Autodesk access |
 | `CivilDynamoTools.Diagnostics.Geometry` | Geometry logic with no Autodesk references |
 | `CivilDynamoTools.Diagnostics.Geometry.Tests` | Unit tests |
-| `CivilDynamoTools.QA.Core` | QA models and checks. No Autodesk, Dynamo or package references. Holds models, input checks and the arithmetic of a given comparison. It cannot choose comparisons, and nothing uses it yet |
+| `CivilDynamoTools.QA.Core` | QA models and checks. No Autodesk, Dynamo or package references. Holds models and input checks (`Lines`, `Results`), the arithmetic of one comparison (`Arithmetic`) and the [comparison finder](milestone-1-proposal.md#the-finder-as-implemented) (`Discovery`). It cannot judge a line, and nothing uses it yet |
 | `CivilDynamoTools.QA.Core.Tests` | Its unit tests, the reference cases, and the exhaustive reference implementation. That one never ships, and the production engine must not share code with it |
 | `development/CivilDynamoTools.Development` | Development-only diagnostic nodes. Not in the solution or the production package |
 
@@ -86,7 +86,9 @@ statistics.
   can agree in pairs and still be impossible, such as a part longer than the whole. The check is
   [designed](milestone-1-consistency-design.md), not implemented. No node may report a pass before it exists.
 - An assumed extent never disputes, replaces or blocks an established one. A difference that relies on one is at most a
-  Warning, and it never completes the coverage.
+  Warning, and it never completes the coverage. Removing every label with an assumed extent leaves the established
+  comparisons exactly as they were.
+- Full coverage alone never means a pass.
 - "Compatible with rounding" describes one comparison. It says neither that rounding is the cause, nor that the whole
   line is consistent.
 - Arithmetic never proves which label is wrong. A High finding may suggest where to look first, and keeps all
