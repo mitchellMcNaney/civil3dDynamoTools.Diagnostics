@@ -18,8 +18,8 @@ Many reference tests run once per case, so the number of tests is much larger th
 
 ## Reference cases
 
-[The document](milestone-1-reference-cases.md) explains the cases. `ReferenceCases/Cases01To36.cs` and `Cases37To58.cs`
-hold the same cases as data. If one changes, change the other. A test checks only that both have the same case numbers.
+[The document](milestone-1-reference-cases.md) explains the cases. `ReferenceCases/Cases01To36.cs`, `Cases37To58.cs` and
+`Cases59To66.cs` hold the same cases as data. If one changes, change the other. A test checks only that both have the same case numbers.
 
 **Expected results are worked out by hand and written down.** No code calculates them. The data tests check what was
 written:
@@ -28,6 +28,10 @@ written:
   comparisons that the case forgot, except for labels with the same extent.
 - Every label is compared, unresolved, or listed as unchecked.
 - The result models accept each expected result, and derive the same confidence and the same "agrees without reservation".
+- Expected results of [step 6B](milestone-1-consistency-design.md) come with a proof, checked by plain addition: positions for
+  which every label is right, or two sets of labels that do not fit. Every case that passes must have one.
+- Exactly five cases (59a to 59d and 63b) would pass wrongly in the current result model. The test must be changed when
+  step 6B closes that gap.
 
 **Adding a case:** work out the result on paper first. Name every label, both totals, the limit and the reason. Add it to
 the document, then to the data. Never copy an expected result from the output of an engine.

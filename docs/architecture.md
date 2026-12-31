@@ -82,6 +82,10 @@ statistics.
 - If a comparison would need a choice between different values, at any precision, it is unresolved. Other comparisons
   continue.
 - Relationships that can be checked only by subtraction are deferred. They are reported as unsupported, never as passing.
+- **A line passes only if all its labels can be right at once**, given their rounding and the order of the points. Labels
+  can agree in pairs and still be impossible, such as a part longer than the whole. The check is
+  [designed](milestone-1-consistency-design.md), not implemented. No node may report a pass before it exists.
+- An assumed extent never disputes, replaces or blocks an established one.
 - "Compatible with rounding" describes one comparison. It says neither that rounding is the cause, nor that the whole
   line is consistent.
 - Arithmetic never proves which label is wrong. A High finding may suggest where to look first, and keeps all

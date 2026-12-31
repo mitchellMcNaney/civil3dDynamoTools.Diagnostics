@@ -30,12 +30,12 @@ public class ReferenceCaseDataTests
     public void The_engine_gives_the_expected_results() => throw new NotImplementedException();
 
     [Fact]
-    public void All_58_numbers_are_present_once_and_match_the_document()
+    public void All_66_numbers_are_present_once_and_match_the_document()
     {
         var ids = Cases.All.Select(c => c.Id).ToList();
-        Assert.Equal(75, ids.Count);
+        Assert.Equal(91, ids.Count);
         Assert.Equal(ids.Count, ids.Distinct().Count());
-        Assert.Equal(Enumerable.Range(1, 58), ids.Select(id => int.Parse(id.TrimEnd('a', 'b', 'c', 'd', 'e', 'f'))).Distinct());
+        Assert.Equal(Enumerable.Range(1, 66), ids.Select(id => int.Parse(id.TrimEnd('a', 'b', 'c', 'd', 'e', 'f'))).Distinct());
 
         var documented = Regex.Matches(File.ReadAllText(DocumentPath()), @"^\| (\d+[a-f]?) \|", RegexOptions.Multiline)
             .Select(match => match.Groups[1].Value);
@@ -133,10 +133,14 @@ public class ReferenceCaseDataTests
             var routes = x.Routes.Select(route => LabelsOf(Get(id), route)).ToList();
 
             Assert.Equal(routes.Select(route => route.Sum(label => label.Value)), x.Totals);
-            Assert.Equal(x.Totals.Max() - x.Totals.Min(), x.Difference);
-
-            // In a group, the limit belongs to one pair. All groups in the data have a single precision.
-            var pair = routes.Count > 2 ? routes.Take(2) : routes;
+            // In a group, the difference and the limit belong to the pair named.
+            Assert.Equal(routes.Count > 2, x.DecidingPair is not null);
+            var pair = x.DecidingPair is null
+                ? routes
+                : [.. Keys(x.DecidingPair).Select(key => LabelsOf(Get(id), key))];
+            Assert.Equal(2, pair.Count);
+            Assert.Equal(
+                Math.Abs(pair[0].Sum(label => label.Value) - pair[1].Sum(label => label.Value)), x.Difference);
             Assert.Equal(pair.SelectMany(route => route).Sum(label => 0.5m * Unit(label.DecimalPlaces)), x.Limit);
 
             // The meaning of the words, as written in the design.
@@ -206,7 +210,90 @@ public class ReferenceCaseDataTests
                 l.Kind, Keys(l.Labels).Select(CaseLabel.SourceOf), l.Stretch is { } s ? Pair(s) : null)),
             c.ClosePoints.Select(Pair));
 
-        Assert.Equal(c.AgreesWithoutReservation, assessment.AgreesWithoutReservation);
+        // The current model knows nothing about consistency, so on these lines it would allow a pass.
+        if (c.Consistency is null or { Status: LineConsistency.Possible })
+            Assert.Equal(c.AgreesWithoutReservation, assessment.AgreesWithoutReservation);
+        else
+            Assert.False(c.AgreesWithoutReservation);
+        Assert.Equal(FalsePassesOfTheCurrentModel.Contains(id), assessment.AgreesWithoutReservation && !c.AgreesWithoutReservation);
+    }
+
+    /// <summary>
+    /// Cases that must not pass, but would if only the current <see cref="LineAssessment"/> decided. Step 6B
+    /// has to empty this list.
+    /// </summary>
+    private static readonly string[] FalsePassesOfTheCurrentModel = ["59a", "59b", "59c", "59d", "63b"];
+
+    // Expected consistency (step 6B): only the hand-written proofs are checked. Nothing here searches for one.
+
+    [Fact]
+    public void Every_case_that_passes_has_a_proof_that_its_labels_can_all_be_right() =>
+        Assert.All(Cases.All.Where(c => c.AgreesWithoutReservation),
+            c => Assert.Equal(LineConsistency.Possible, c.Consistency?.Status));
+
+    [Theory]
+    [MemberData(nameof(Ids))]
+    public void Consistency_proofs_hold(string id)
+    {
+        var c = Get(id);
+        var measured = c.Labels.Where(l => !l.ExtentUnknown && !l.PlattedOnly).DistinctBy(l => l.Key).ToList();
+        var established = measured.Where(l => l.Status == ExtentStatus.Established).ToList();
+
+        if (c.Consistency is not null) Check(c.Consistency, established);
+        if (c.ConsistencyWithAssumed is not null) Check(c.ConsistencyWithAssumed, measured);
+
+        void Check(ExpectedConsistency expected, List<CaseLabel> labels)
+        {
+            Assert.Equal(expected.Status != LineConsistency.Impossible, expected.Witness.Length > 0);
+            Assert.Equal(expected.Status != LineConsistency.Possible, expected.Conflicts.Length > 0);
+
+            if (expected.Witness.Length > 0)
+            {
+                // Points in the order of the line, each at a later position than the one before.
+                var at = c.Points.Select((p, i) => (p.Number, Position: expected.Witness[i])).ToDictionary(p => p.Number, p => p.Position);
+                Assert.Equal(c.Points.Length, expected.Witness.Length);
+                Assert.All(expected.Witness.Zip(expected.Witness.Skip(1)), pair => Assert.True(pair.First < pair.Second));
+                Assert.All(labels, label =>
+                {
+                    var length = Math.Abs(at[label.To] - at[label.From]);
+                    var error = Math.Abs(length - label.Value);
+                    var half = 0.5m * Unit(label.DecimalPlaces);
+                    Assert.True(expected.Status == LineConsistency.Possible ? error < half : error <= half, label.Key);
+                    if (expected.PossibleIfHalfToEven)
+                        Assert.Equal(label.Value, Math.Round(length, label.DecimalPlaces, MidpointRounding.ToEven));
+                });
+            }
+
+            foreach (var conflict in expected.Conflicts)
+            {
+                var needs = Keys(conflict.Needs).Select(key => labels.Single(l => l.Key == key)).ToList();
+                var allows = Keys(conflict.Allows).Select(key => labels.Single(l => l.Key == key)).ToList();
+
+                // Each stretch between neighbors must be covered by the second set at least as often as by the first.
+                var spare = Enumerable.Range(0, c.Points.Length - 1).Select(stretch =>
+                    allows.Count(l => l.From <= stretch && stretch < l.To) - needs.Count(l => l.From <= stretch && stretch < l.To)).ToList();
+                Assert.All(spare, count => Assert.True(count >= 0));
+
+                var excess = needs.Sum(l => l.Value) - allows.Sum(l => l.Value);
+                var limit = needs.Concat(allows).Sum(l => 0.5m * Unit(l.DecimalPlaces));
+                if (expected.Status == LineConsistency.MidpointDependent)
+                {
+                    Assert.Equal(limit, excess);
+                    // An odd last digit never comes from rounding a midpoint to even.
+                    var allEven = needs.Concat(allows).All(l => (int)(l.Shown[^1] - '0') % 2 == 0);
+                    Assert.Equal(expected.PossibleIfHalfToEven, allEven);
+                }
+                else
+                {
+                    // At the limit it is still impossible if the second set covers more, because every stretch has a length.
+                    Assert.True(excess > limit || (excess == limit && spare.Any(count => count > 0)));
+                }
+            }
+
+            // Separate conflicts share no label.
+            var used = expected.Conflicts.SelectMany(x => Keys(x.Needs).Concat(Keys(x.Allows))).ToList();
+            Assert.Equal(used.Count, used.Distinct().Count());
+        }
     }
 
     [Theory]
@@ -231,7 +318,7 @@ public class ReferenceCaseDataTests
     {
         var pairs = Cases.All.Where(c => c.SameResultAs is not null).ToList();
 
-        Assert.Equal(["34", "35", "36"], pairs.Select(c => c.Id));
+        Assert.Equal(["34", "35", "36", "66"], pairs.Select(c => c.Id));
         Assert.All(pairs, c =>
         {
             var other = Get(c.SameResultAs!);
@@ -242,5 +329,5 @@ public class ReferenceCaseDataTests
 
     [Fact]
     public void Open_questions_stay_visible() =>
-        Assert.Equal(["51", "56", "57"], Cases.All.Where(c => c.OpenQuestion is not null).Select(c => c.Id));
+        Assert.Equal(["61b"], Cases.All.Where(c => c.OpenQuestion is not null).Select(c => c.Id));
 }

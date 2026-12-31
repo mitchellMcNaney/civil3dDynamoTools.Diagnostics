@@ -46,6 +46,13 @@ internal static class Notation
         new(start, end, [one, other], [oneTotal, otherTotal], difference, limit,
             ArithmeticOutcome.NotExplainedByRounding, Severity.High);
 
+    /// <summary>All labels are right if the points are at these positions.</summary>
+    public static ExpectedConsistency PossibleAt(params decimal[] positions) =>
+        new(LineConsistency.Possible) { Witness = positions };
+
+    public static ExpectedConsistency Impossible(params Conflict[] conflicts) =>
+        new(LineConsistency.Impossible) { Conflicts = conflicts };
+
     /// <summary>Different values on one established extent, with the same precision. High at any size.</summary>
     public static ExpectedComparison Contradiction(
         int start, int end, string[] labels, decimal[] values, decimal difference, decimal limit, ArithmeticOutcome outcome) =>

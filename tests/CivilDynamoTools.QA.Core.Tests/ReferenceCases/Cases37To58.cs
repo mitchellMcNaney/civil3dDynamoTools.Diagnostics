@@ -55,6 +55,10 @@ internal static partial class Cases
             Labels = [.. Lots("33.33", "33.33", "33.33"), B(0, 3, "100.01")],
             Comparisons = [Midpoint(0, 3, "A0-1 A1-2 A2-3", "B0-3", 99.99m, 100.01m, 0.02m, 0.02m)],
             Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
+            Consistency = new ExpectedConsistency(LineConsistency.MidpointDependent)
+            {
+                Witness = [0m, 33.335m, 66.670m, 100.005m], Conflicts = [new("B0-3", "A0-1 A1-2 A2-3")],
+            },
             Why = "Exactly at the limit.",
         },
         new("40b", "Correct labels exactly at the limit")
@@ -63,6 +67,11 @@ internal static partial class Cases
             Labels = [.. Lots("33.34", "33.34", "33.34"), B(0, 3, "100.00")],
             Comparisons = [Midpoint(0, 3, "A0-1 A1-2 A2-3", "B0-3", 100.02m, 100.00m, 0.02m, 0.02m)],
             Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
+            Consistency = new ExpectedConsistency(LineConsistency.MidpointDependent)
+            {
+                Witness = [0m, 33.335m, 66.670m, 100.005m], Conflicts = [new("A0-1 A1-2 A2-3", "B0-3")],
+                PossibleIfHalfToEven = true,
+            },
             Why = "Every label is right if midpoints round to even.",
         },
     ];
@@ -169,6 +178,7 @@ internal static partial class Cases
             Labels = [.. Lots("50.00", "50.00", "50.00"), B(0, 3, "150.00")],
             Comparisons = [Agree(0, 3, "A0-1 A1-2 A2-3", "B0-3", 150.00m, 0.02m)],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 50.004m, 100.000m, 150.001m),
             Why = "Equal displays, with errors of -0.004, +0.004 and -0.001.",
         },
         new("44b", "Equal labels, errors that add up")
@@ -191,6 +201,7 @@ internal static partial class Cases
                 },
             ],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m, 225.006m),
             Why = "Allowed in a chain only as mixed.",
         },
         new("45b", "Unknown side, single label")
@@ -199,6 +210,7 @@ internal static partial class Cases
             Labels = [A(0, 1, "60.01"), U(0, 1, "60.01")],
             Comparisons = [Agree(0, 1, "A0-1", "U0-1", 60.01m, 0.01m) with { Blockers = AdjustmentBlockers.UnknownSide }],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 60.01m),
             Why = "An individual comparison needs no side. It is not called a duplicate or an opposite side.",
         },
         new("45c", "Unknown side and assumed extent")
@@ -222,6 +234,7 @@ internal static partial class Cases
                 Agree(0, 4, FourLots, "U0-4", 225.01m, 0.025m) with { Blockers = AdjustmentBlockers.UnknownSide },
             ],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m, 225.006m),
             Why = "One dimension against a complete side is not mixed.",
         },
         new("46", "Agreement that relies on an assumed extent")
@@ -255,6 +268,7 @@ internal static partial class Cases
             RepeatedSources = "A1-2",
             Comparisons = [Agree(0, 4, FourLots, "B0-4", 225.01m, 0.025m)],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m, 225.006m),
             Why = "Counting it twice would give 285.02.",
         },
         new("47c", "One lot supplied with two values")
@@ -273,7 +287,10 @@ internal static partial class Cases
             Labels = [.. BaseLabels, A(1, 2, "60.02", "A1-2b"), B(1, 2, "60.03")],
             Comparisons =
             [
-                Contradiction(1, 2, ["A1-2", "A1-2b", "B1-2"], [60.01m, 60.02m, 60.03m], 0.02m, 0.01m, NotExplainedByRounding),
+                Contradiction(1, 2, ["A1-2", "A1-2b", "B1-2"], [60.01m, 60.02m, 60.03m], 0.02m, 0.01m, NotExplainedByRounding) with
+                {
+                    DecidingPair = "A1-2 B1-2",
+                },
             ],
             Unresolved = [new(0, 4, [FourLots, "B0-4"], "A1-2 A1-2b")],
             Limitations = [new(UnresolvedComparison, "A1-2 A1-2b", (0, 4))],
@@ -298,6 +315,12 @@ internal static partial class Cases
             ],
             Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
             Issues = 1, SuggestedReview = "B1-3",
+            EquivalentList =
+            [
+                TooLarge(1, 3, "A1-2 B2-3", "B1-3", 135.01m, 135.10m, 0.09m, 0.015m) with { Mixed = true },
+                Agree(0, 4, "A0-1 A1-2 B2-3 A3-4", "B0-4", 225.01m, 0.025m) with { Mixed = true },
+            ],
+            Consistency = Impossible(new Conflict("B1-3", "A1-2 B2-3")),
             Why = "Another route gives exactly 225.01. It must not hide the error.",
         },
         new("50a", "One wrong subtotal")
@@ -312,6 +335,7 @@ internal static partial class Cases
             ],
             Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
             Issues = 1, SuggestedReview = "B0-2",
+            Consistency = Impossible(new Conflict("B0-2", "A0-1 A1-2")),
             Why = "One label, two failures.",
         },
         new("50b", "Two errors that share a subtotal")
@@ -342,7 +366,10 @@ internal static partial class Cases
                 Rounding(0, 3, "A0-2 A2-3", "B0-3", 100.00m, 100.01m, 0.01m, 0.015m),
             ],
             Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
-            OpenQuestion = "Should Milestone 1 also check whether all labels on a line can be right at once?",
+            Consistency = new ExpectedConsistency(LineConsistency.MidpointDependent)
+            {
+                Witness = [0m, 24.995m, 50.000m, 100.005m], Conflicts = [new("B0-3", "B0-1 B1-2 A2-3")],
+            },
             Why = "The lots need the first 50 ft to be shorter than 50.000. The overall needs it to be longer.",
         },
         new("52", "Only a mixed comparison finds the error")
@@ -358,6 +385,7 @@ internal static partial class Cases
                 },
             ],
             Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
+            Consistency = Impossible(new Conflict("B0-3 A3-4", "A0-4")),
             Why = "A is complete, but only a mixed comparison checks B 0-3.",
         },
         new("53", "Needs subtraction")
@@ -367,6 +395,7 @@ internal static partial class Cases
             Unchecked = "A0-2 A0-3 B1-2 B1-3",
             Limitations = [new(NeedsSubtraction, "A0-2 A0-3 B1-2 B1-3")],
             Coverage = None, Differences = NotTested, AgreesWithoutReservation = false,
+            Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m),
             Why = "Can be checked only by subtracting, which is deferred.",
         },
         new("54", "Two complete sides with different overalls")
@@ -401,6 +430,7 @@ internal static partial class Cases
                 TooLarge(0, 2, "A0-1b A1-2", "B0-2", 110.01m, 110.05m, 0.04m, 0.015m),
             ],
             Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
+            Consistency = Impossible(new Conflict("B0-2", "A0-1b A1-2")),
             Why = "Counted once, with the finest precision. With 50.0 the limit would be 0.06, and this would be a Warning.",
         },
         new("55b", "Different values and precision, in a chain")
@@ -428,9 +458,9 @@ internal static partial class Cases
             ],
             Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
             Issues = 1,
-            OpenQuestion = "Known weakness. The four lots against 40.03 differ by 0.03 with a limit of 0.025, which would " +
-                "be High. It follows from the three listed, so it is not shown.",
-            Why = "Each step is compatible with rounding. All of them together are not.",
+            Consistency = Impossible(new Conflict("A0-4", FourLots)),
+            Why = "Each step is compatible with rounding. All of them together are not: the four lots against 40.03 " +
+                "differ by 0.03, above the limit of 0.025. That comparison follows from the three listed, so it is not shown.",
         },
         new("57", "Assumed label against an established one")
         {
@@ -445,9 +475,8 @@ internal static partial class Cases
                 Agree(0, 4, FourLots, "B0-4", 225.01m, 0.025m),
             ],
             Coverage = Full, Differences = Found, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
-            OpenQuestion = "Waits for a decision: does an assumed label dispute an established one? This shows the " +
-                "recommendation, no. Otherwise the overall would be unresolved.",
-            Why = "The contradiction rule needs established extents, so it does not apply.",
+            Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m, 225.006m),
+            Why = "An assumed label does not dispute an established one, and the contradiction rule does not apply to it.",
         },
         new("58", "Agreeing pairs that hide a subtraction error")
         {
@@ -466,6 +495,7 @@ internal static partial class Cases
             ],
             Limitations = [new(NeedsSubtraction, "A0-2 A0-3 A1-2 A1-3 B0-2 B0-3 B1-2 B1-3")],
             Coverage = Partial, Differences = NoneFound, AgreesWithoutReservation = false,
+            Consistency = Impossible(new Conflict("A0-3 A1-2", "A0-2 A1-3")),
             Why = "110.01 + 135.01 - 60.01 = 185.01, not 190.01. Agreeing pairs must not become a pass.",
         },
     ];
@@ -474,6 +504,6 @@ internal static partial class Cases
     public static IReadOnlyList<ReferenceCase> All =>
     [
         .. WholeAndParts, .. OppositeAndMixed, .. DuplicatesAndPrecision, .. GapsAndUnknowns, .. GeometryAndOrder,
-        .. LongLinesAndLimits, .. StructureAndEvidence,
+        .. LongLinesAndLimits, .. StructureAndEvidence, .. ConsistencyAndRepetition,
     ];
 }

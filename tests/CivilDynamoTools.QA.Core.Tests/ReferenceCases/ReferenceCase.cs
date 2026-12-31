@@ -92,6 +92,12 @@ internal sealed record ExpectedComparison(
     public AdjustmentBlockers Blockers { get; init; }
 
     public Choice Choice { get; init; } = Choice.Required;
+
+    /// <summary>
+    /// In a group of more than two labels: the most serious pair, to which the difference, limit and severity
+    /// belong.
+    /// </summary>
+    public string? DecidingPair { get; init; }
 }
 
 /// <summary>A comparison that must be reported as unresolved, and the labels it would have to choose from.</summary>
@@ -102,6 +108,43 @@ internal sealed record ExpectedUnresolved(int Start, int End, string[] Routes, s
 
 /// <summary>A reason that must be reported for incomplete coverage. Others may be reported as well.</summary>
 internal sealed record ExpectedLimitation(CoverageLimitationKind Kind, string Labels, (int, int)? Stretch = null);
+
+/// <summary>
+/// Whether all labels of a line can be right at once, if each is its own length rounded to the nearest place.
+/// EXPECTED FUTURE BEHAVIOR (Milestone 1 step 6B). Nothing decides this yet.
+/// </summary>
+internal enum LineConsistency
+{
+    /// <summary>Possible, whatever the midpoint rule.</summary>
+    Possible = 1,
+    /// <summary>Possible only if some lengths lie exactly halfway and are rounded in a suitable direction.</summary>
+    MidpointDependent,
+    /// <summary>Not possible with any midpoint rule.</summary>
+    Impossible,
+}
+
+/// <summary>
+/// Labels that cannot all be right. The lengths in <paramref name="Needs"/> fit, without overlapping more
+/// than allowed, inside the lengths in <paramref name="Allows"/>: every stretch is covered by the second set
+/// at least as often as by the first. So the first true total cannot exceed the second, yet the displayed
+/// totals say so by more than rounding can explain.
+/// </summary>
+internal sealed record Conflict(string Needs, string Allows);
+
+/// <summary>An expected answer together with a proof that plain addition can check.</summary>
+internal sealed record ExpectedConsistency(LineConsistency Status)
+{
+    /// <summary>
+    /// For Possible and MidpointDependent: positions of the points for which every label is right.
+    /// </summary>
+    public decimal[] Witness { get; init; } = [];
+
+    /// <summary>For MidpointDependent and Impossible: one entry per independent conflict.</summary>
+    public Conflict[] Conflicts { get; init; } = [];
+
+    /// <summary>For MidpointDependent: possible if every midpoint is rounded to an even last digit.</summary>
+    public bool PossibleIfHalfToEven { get; init; }
+}
 
 internal sealed record ReferenceCase(string Id, string Title)
 {
@@ -144,10 +187,21 @@ internal sealed record ReferenceCase(string Id, string Title)
     /// </summary>
     public string? SuggestedReview { get; init; }
 
+    /// <summary>
+    /// Another complete list of comparisons that carries the same information, to show what may differ.
+    /// </summary>
+    public ExpectedComparison[]? EquivalentList { get; init; }
+
+    /// <summary>Consistency of the established labels. Given for every case that passes, and where it matters.</summary>
+    public ExpectedConsistency? Consistency { get; init; }
+
+    /// <summary>The same with the assumed labels included, where that changes the answer.</summary>
+    public ExpectedConsistency? ConsistencyWithAssumed { get; init; }
+
     /// <summary>The case whose complete result, including identities, must be reproduced.</summary>
     public string? SameResultAs { get; init; }
 
-    /// <summary>Set if the expected result still needs a decision or shows a known weakness.</summary>
+    /// <summary>Set if the expected result still needs a decision.</summary>
     public string? OpenQuestion { get; init; }
 
     /// <summary>Engineering justification.</summary>

@@ -7,9 +7,9 @@ read from an isolated in-memory copy of the saved drawing without changing the a
 synthetic drawing. Unsafe experimental code is removed, and the rest is in a separate development-only package. The
 [regression checks in Civil 3D](milestone-0-regression.md) are still open. Nothing is merged or pushed until they pass.
 
-**Milestone 1: steps 1 and 2 of 7 done, waiting for review.** The QA Core models exist, and the
-[reference cases](milestone-1-reference-cases.md) are test data. The comparison algorithm in the
-[design](milestone-1-proposal.md) is a proposal: not implemented, and to be reviewed independently before step 3.
+**Milestone 1: steps 1 and 2 accepted, step 3 in progress.** Step 3 is an exhaustive reference implementation, in the test
+project only. The comparison algorithm in the [design](milestone-1-proposal.md) is a proposal and is not implemented.
+[Step 6B](milestone-1-consistency-design.md), whether all labels can be right at once, is designed only.
 
 Baseline: 199 existing tests, 626 QA Core tests with one skipped on purpose, and three known MSB3277 warnings. What the
 tests do and do not show is in [testing.md](testing.md). The code that talks to Civil 3D has no automated tests; only live
@@ -102,5 +102,3 @@ None of these blocks Milestone 1. Each must be resolved before the production fe
 - **Contradictions that fail either way.** Report that a larger comparison fails whichever value is right (case 42).
 - **Checks by subtraction** for overlapping dimensions, such as 0–2 plus 1–3 minus 1–2 against 0–3. Until then they are
   reported as unsupported (cases 53 and 58).
-- **Rounding consistency of a whole line.** Whether all labels can be right at once (cases 51 and 56). Proposed as an
-  [open question](milestone-1-proposal.md#15-decisions) for Milestone 1.

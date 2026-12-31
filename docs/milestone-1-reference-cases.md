@@ -3,11 +3,13 @@
 **Status: for review. These describe future behavior: nothing produces these results yet.** Expected results for the
 [arithmetic engine](milestone-1-proposal.md), worked out by hand from the values shown. All data is synthetic.
 
-**Changed since the first version:** the results of 31, 38 and 40. Case 21 is split into six, and 40 into two. Cases 41 to
-58 are new, of which 55 to 58 came with the approved decisions. Case numbers are otherwise the same.
+**What checks them today:** the [exhaustive reference implementation](testing.md) in the test project. The
+production engine does not exist. Results marked **step 6B** are expected later, and nothing produces them yet.
 
-**Case 57 waits for a decision**, and case 56 shows a known weakness. See the
-[open questions](milestone-1-proposal.md#15-decisions).
+**Changed since the first version:** the results of 31, 38 and 40. Case 21 is split into six, and 40 into two. Cases 41 to
+58 came with the first review, and 59 to 66 with the second. Case numbers are otherwise the same.
+
+**Case 61b waits for a decision.** See the [open questions](milestone-1-proposal.md#15-decisions).
 
 ## How to read them
 
@@ -146,6 +148,52 @@ stations at their running totals.
 | 54 | Base. A has the lots and overall 225.01. B has the same lots and overall 225.02 | 0–4: 225.01 and 225.02, 0.01. High. The four lots agree. A's overall and lots agree. B's: 225.01 and 225.02: 0.01 / 0.025. Warning. One issue. Suggested review location: B's overall | Full | Normal | The contradiction must appear as High, not only as a Warning |
 | 55a | Base, P0 to P2. A 0–1 50.0 and a second label A 0–1 50.00, A 1–2 60.01. B 0–2 110.05 | 0–1: agrees. Informational: precision differs. 0–2: 110.01 and 110.05: 0.04 / 0.015. High | Full | Normal | Counted once, with the finest precision. With 50.0 the limit would be 0.06, and this would be a Warning |
 | 55b | Base, P0 to P2. A 0–1 50.0 and a second label A 0–1 50.01, A 1–2 60.01. B 0–2 110.02 | 0–1: 0.01 / 0.055. Warning. 0–2 **unresolved** | Partial | Normal | 50.01 would give exactly 110.02. Choosing it for that reason is not allowed |
-| 56 | Stations 0 to 40 by 10. All on side A: lots 10.00 ×4, 0–2 20.01, 0–3 30.02, 0–4 40.03 | 0–2: 20.00 and 20.01. 0–3 (or equivalent): 30.01 and 30.02. 0–4 (or equivalent): 40.02 and 40.03. Each 0.01 / 0.015. Warning. One issue | Full | Normal | **Known weakness.** The lots against 40.03 differ by 0.03 / 0.025, which would be High. It follows from the three listed, so it is not shown |
-| 57 | Base, plus a second label A 1–2 60.02 with an **assumed** extent | 1–2: 60.01 and 60.02: 0.01 / 0.01. Warning: midpoint uncertain. Low confidence. Not adjustable. 0–4: 225.01 = 225.01, normal confidence | Full, relationships include assumed | Low and normal | **Waits for a decision.** The contradiction rule needs established extents, so it does not apply |
+| 56 | Stations 0 to 40 by 10. All on side A: lots 10.00 ×4, 0–2 20.01, 0–3 30.02, 0–4 40.03 | 0–2: 20.00 and 20.01. 0–3 (or equivalent): 30.01 and 30.02. 0–4 (or equivalent): 40.02 and 40.03. Each 0.01 / 0.015. Warning. One issue | Full | Normal | The lots against 40.03 differ by 0.03 / 0.025, which would be High. It follows from the three listed, so it is not shown. Step 6B reports it |
+| 57 | Base, plus a second label A 1–2 60.02 with an **assumed** extent | 1–2: 60.01 and 60.02: 0.01 / 0.01. Warning: midpoint uncertain. Low confidence. Not adjustable. 0–4: 225.01 = 225.01, normal confidence | Full, relationships include assumed | Low and normal | An assumed label does not dispute an established one, and the contradiction rule does not apply to it |
 | 58 | Base, P0 to P3. A and B both show 0–2 110.01, 0–3 190.01, 1–2 60.01, 1–3 135.01 | All four extents agree, A against B. The eight labels are listed as unsupported beyond that | Partial | Normal | 110.01 + 135.01 − 60.01 = 185.01, not 190.01. Agreeing pairs must not become a pass |
+
+## Fit, repetition and equivalent results
+
+In 59 to 63b, "impossible" and "midpoint dependent" are **step 6B** results. The local results are shown before them.
+
+| # | Input | Expected | Coverage | Conf. | Why |
+| --- | --- | --- | --- | --- | --- |
+| 59a | Stations 0, 25, 100. A and B both show 0–2 100.00, 1–2 110.00 | Both extents agree. Step 6B: **impossible**, 1–2 needs 110.00 and 0–2 allows 100.00 | Full, but no pass | Normal | The first 25 ft would have a length of −10.00 |
+| 59b | Stations 0, 25, 50, 75. A and B both show 0–2 50.00, 1–3 50.00, 0–3 120.00 | All three agree. Step 6B: **impossible**, 0–3 needs 120.00, and 0–2 and 1–3 allow 100.00 | Full, but no pass | Normal | The overlap would be −20.00. No label is longer than one that contains it |
+| 59c | Stations 0, 45, 55, 100. A and B both show 0–1 60.00, 2–3 60.00, 0–3 100.00 | All three agree. Step 6B: **impossible**, 0–1 and 2–3 need 120.00, and 0–3 allows 100.00 | Full, but no pass | Normal | The gap would be −20.00 |
+| 59d | Stations 0, 10, 40, 50. A and B both show 0–3 50.00, 1–2 60.00 | Both agree. Step 6B: **impossible**, 1–2 needs 60.00 and 0–3 allows 50.00 | Full, but no pass | Normal | The groups share no point. Only the order of the points relates them |
+| 60a | Stations 0, 0.003, 60.003. A and B both show 0–2 60.00, 1–2 60.00 | Both agree. Step 6B: possible. Note: P0 and P1 are close | Full, with a reservation | Normal | Different extents may show the same value. The reservation comes only from the close points |
+| 60b | Stations 0, 0.3, 60.3. A and B both show 0–2 60, 1–2 60 | Both agree. Step 6B: possible. **Passes** | Full | Normal | The same at low precision, without close points |
+| 60c | Stations 0, 49.998, 49.9985, 100.0045. A and B both show 0–1 50.00, 2–3 50.01, 0–3 100.00 | All three agree. Step 6B: possible. Note: P1 and P2 are close | Full, with a reservation | Normal | The parts add up to more than the whole, but only by what rounding allows. Compare 59c |
+| 61a | Base, P0 to P3. A 0–3 185.01, B 0–3 185.01. A 1–2 190.00, **assumed** | 0–3 agrees. A 1–2 has nothing to compare with. Step 6B: possible. With the assumed label: impossible, low confidence | Partial | Normal | The established labels keep their own answer |
+| 61b | Base, plus B 0–2 110.51, **assumed** | 0–2: 110.01 and 110.51: 0.50 / 0.015. High, low confidence. Not adjustable. 0–4: 225.01 = 225.01. Step 6B: possible. With the assumed label: impossible, low confidence | Full, relationships include assumed | Low and normal | **Waits for a decision:** should this be a Warning? |
+| 62 | Stations 0, 10, 20, 30, 40, 60, 80, 95. All on side A. Group 1: lots 10.01 10.03 10.00, 0–2 20.0, 0–3 29.96. Group 2: 4–5 20.02, 5–6 20.02, 6–7 15.00, 4–6 40.0, 4–7 54.96 | 0–2: 20.04 and 20.0. 0–3 (or equivalent): 30.00 and 29.96. 4–6: 40.04 and 40.0. 4–7 (or equivalent): 55.00 and 54.96. Each 0.04 / 0.06. Warning. Two issues. Step 6B: **two conflicts**, 30.04 against 29.96 and 55.04 against 54.96, each 0.08 / 0.02 | Partial: 3–4 is not dimensioned | Normal | Finding one impossible group must not hide the other |
+| 63a | Stations 0, 10.005, 20.03, 30.035. All on side A: lots 10.00 10.02 10.00, 0–2 20.03, 0–3 30.04 | 0–2: 20.02 and 20.03. 0–3 (or equivalent): 30.03 and 30.04. Each 0.01 / 0.015. Warning. Step 6B: **midpoint dependent**, 30.04 against 30.02: 0.02 / 0.02 | Full | Normal | Every label is right if midpoints round to even. If they always round up, or always down, it is impossible |
+| 63b | Stations 0, 10, 70. A and B both show 0–2 60.00, 1–2 60.01 | Both agree. Step 6B: **impossible**, 60.01 against 60.00: 0.01 / 0.01 | Full, but no pass | Normal | Both would have to be exactly 60.005, but the whole must be longer. No midpoint rule helps |
+| 64a | Stations 0 to 30 by 10. Group 1 of case 62 | The two Warnings of case 62. **Just as valid:** 0–2 as before, and 0–3 as 30.04 and 29.96: 0.08 / 0.02. High. Step 6B: impossible either way | Full | Normal | The coarse subtotal hides how large the difference is |
+| 64b | 64a with 0–3 = 30.04 | 0–2: 20.04 and 20.0. 0–3 (or equivalent): 30.00 and 30.04. Each 0.04 / 0.06. Warning. **Just as valid:** 0–3 as 30.04 = 30.04. Step 6B: possible | Full | Normal | Almost the same labels, but possible. The difference in 0–2 shows in either list |
+| 65 | Single. A 60.01, 60.01 and 60.0. B 60.01 and 60.02 | One High finding that lists all five. The deciding pair is 60.01 and 60.02: 0.01 / 0.01 | Full | Normal | 60.0 and 60.02 are further apart, but are only a Warning |
+| 66 | Case 6, with the source of subtotal 0–2 supplied three times | Used once and noted. Otherwise identical to case 6 | Full | Normal | Repeated evidence adds no comparison, no coverage and no confidence |
+
+**Generated stress version of 65:** the test data can also produce a group of any size, such as 10,000 labels. It is not
+hand-worked, and is used only to check that no label is lost.
+
+### Overlap with earlier cases
+
+| Case | Relation |
+| --- | --- |
+| Case 63 | 40a, 40b and 51 are also midpoint dependent. 63a adds a line where no single comparison is at the limit, but half to even still helps. 63b adds point order |
+| Case 64 | 49 shows the same with an agreement instead of a Warning, and now lists its equivalent result too |
+| Case 65 | Extends 48 with different precision and equal values |
+| Case 66 | Extends 47b, where the repeated label is used in only one comparison |
+
+### Expected step 6B results of earlier cases
+
+| Result | Cases |
+| --- | --- |
+| Possible | 1, 6, 8, 12, 14, 17, 19, 21b, 22, 44a, 45a, 45b, 45d, 47b, 53, 57. That includes every case that passes |
+| Midpoint dependent | 40a, 40b, 51. Half to even helps only in 40b |
+| Impossible | 4, 49, 50a, 52, 55a, 56, 58 |
+
+The other cases do not state a result. Every stated result has a proof in the test data: positions that work, or two sets of
+labels that do not fit.

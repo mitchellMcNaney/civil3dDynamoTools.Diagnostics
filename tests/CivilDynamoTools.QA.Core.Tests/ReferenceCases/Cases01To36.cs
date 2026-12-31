@@ -36,6 +36,7 @@ internal static partial class Cases
         Labels = [.. Lots("50.00", "60.01", "75.01", "45.00"), B(0, 4, "225.01")],
         Comparisons = [TooLarge(0, 4, FourLots, "B0-4", 230.02m, 225.01m, 5.01m, 0.025m)],
         Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
+        Consistency = Impossible(new Conflict(FourLots, "B0-4")),
         Why = "A clear override error.",
     };
 
@@ -50,6 +51,7 @@ internal static partial class Cases
             Agree(0, 4, "B0-2 B2-4", "B0-4", 225.01m, 0.015m),
         ],
         Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+        Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m, 225.006m),
         Why = "Subtotals sit between lots and overall.",
     };
 
@@ -61,6 +63,7 @@ internal static partial class Cases
             Labels = BaseLabels,
             Comparisons = [Agree(0, 4, FourLots, "B0-4", 225.01m, 0.025m)],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m, 225.006m),
             Why = "The ordinary correct line.",
         },
         new("2", "Correct labels that do not add up")
@@ -120,6 +123,7 @@ internal static partial class Cases
             ],
             Coverage = Full, Differences = Found, AgreesWithoutReservation = false,
             Issues = 2,
+            Consistency = PossibleAt(0m, 74.9985m, 150.0036m, 224.9985m, 300.0034m),
             Why = "Errors that cancel must both show.",
         },
         new("9", "Several real errors")
@@ -179,6 +183,7 @@ internal static partial class Cases
                 Agree(3, 5, "A3-4 A4-5", "B3-5", 115.00m, 0.015m),
             ],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 50m, 80m, 110.006m, 185.006m, 225.006m),
             Why = "Compare over the shortest shared stretches.",
         },
         new("13", "Error in one shared stretch")
@@ -203,6 +208,7 @@ internal static partial class Cases
             Labels = [A(0, 1, "50.00"), A(1, 2, "60.01"), B(2, 3, "75.00"), B(3, 4, "40.00"), B(0, 4, "225.01")],
             Comparisons = [Agree(0, 4, "A0-1 A1-2 B2-3 B3-4", "B0-4", 225.01m, 0.025m) with { Mixed = true }],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m, 225.006m),
             Why = "Neither side is complete.",
         },
         new("15", "Each side keeps its own value")
@@ -248,6 +254,7 @@ internal static partial class Cases
                 Agree(1, 3, "A1-3", "B1-2 B2-3", 135.01m, 0.015m),
             ],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m),
             Why = "One lot belongs to two valid comparisons.",
         },
         new("18", "An agreeing route does not end the search")
@@ -277,6 +284,7 @@ internal static partial class Cases
             ],
             Duplicates = "A1-2 A1-2b",
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m, 225.006m),
             Why = "Two labels, counted once.",
         },
         new("20", "One side contradicts itself")
@@ -303,6 +311,7 @@ internal static partial class Cases
             Labels = [A(0, 1, "225.0"), B(0, 1, "225.00")],
             Comparisons = [Agree(0, 1, "A0-1", "B0-1", 225.00m, 0.055m) with { Severity = Severity.Informational }],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 225.00m),
             Why = "Equal value, different precision.",
         },
         new("21c", "Explained by the coarser value")
@@ -343,6 +352,7 @@ internal static partial class Cases
             Labels = [A(0, 1, "100.00") with { Marked = true, AlsoPlatted = "100.02" }, B(0, 1, "100.00")],
             Comparisons = [Agree(0, 1, "A0-1", "B0-1", 100.00m, 0.01m)],
             Coverage = Full, Differences = NoneFound, AgreesWithoutReservation = true,
+            Consistency = PossibleAt(0m, 100.00m),
             Why = "(M) is primary. (P) is kept as context.",
         },
         new("23", "Measured and platted in separate labels")
