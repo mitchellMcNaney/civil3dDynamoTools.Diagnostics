@@ -27,6 +27,18 @@ It is one of a family. No label needs to contain another, and the labels need no
 | 59c | 0–1 60.00, 2–3 60.00, 0–3 100.00 | Two separate parts are longer than the whole |
 | 59d | 0–3 50.00, 1–2 60.00 | As 59a, but the two groups are not connected |
 
+## Required: no hidden High
+
+**A line must never look less serious than it is because of which comparisons are listed.** The finder lists enough comparisons to
+show every difference, but not every comparison. One that is not listed can be High although all listed ones are Warnings. In case 56,
+three steps differ by 0.01 each, and the four lots differ from 40.03 by 0.03, above the limit of 0.025. Only the three Warnings are listed.
+
+- This is a known limit of step 5, not a defect in it. Keeping comparisons that follow from others makes it rarer and does not solve it.
+- Step 6B has to resolve it for the line as a whole. [Why it can](#how-it-relates-to-local-comparisons): if any allowed comparison
+  between established labels is not explained by rounding, listed or not, the line is impossible, and that is High.
+- **Until then,** no result may say or suggest that a line with only Warnings has nothing more serious. Step 6 has to say that this was
+  not checked.
+
 ## What the answer means
 
 > **Could all displayed dimensions be right at the same time**, if each is its own length rounded to the nearest place and the
@@ -263,6 +275,8 @@ with problems needs up to three, one or two more without its contradictions, plu
 1. Every answer comes with its own proof: positions that work, or two sets of labels. A separate checker confirms it with
    plain addition. The tests of the reference data already contain that checker.
 2. All reference cases give the expected answer.
+   On every generated line without a contradiction, if the complete reference list has a High comparison between established labels, the
+   line is *impossible*, whether or not that comparison is listed.
 3. On every small line, a slow method in the test project gives the same answer by listing all closed loops, including
    point order.
 4. Order, direction and side swapping change nothing.

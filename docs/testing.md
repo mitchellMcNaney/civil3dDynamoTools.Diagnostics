@@ -217,20 +217,60 @@ comparisons, and never lists an assumed one while an established one is missing.
 
 ### What the work found
 
-- **A mistake in the finder, found by one random line in about 170,000.** The overall of B was disputed, but its relationship to A
-  was known. The finder concluded that A and B were settled. An assumed chain of B was then called unresolved instead of being compared
-  with A, which could hide a difference. Fixed. Two lines in `AdversarialLineTests` keep it fixed, and the crowded lines were added
-  because the random ones hardly ever combine these situations.
+- **A defect in the finder** that could hide a difference. See [below](#the-defect-in-the-finder).
 - **Two gaps in the tests, found by deliberate mistakes.** Nothing checked that a route uses no more assumed or disputed labels than
   necessary.
 - **The checker was too weak.** It did not notice if an established comparison was replaced by an assumed one that says the same. It
   now checks the established ones separately.
 
+### The defect in the finder
+
+One random line in about 170,000 showed it (seed 174432), in an extra run after all planned tests had passed.
+
+| | |
+| --- | --- |
+| **What went wrong** | A comparison that was possible was not made. In the line found, that hid a difference, and the labels were called unresolved |
+| **When** | A side had a disputed length, the answer for that length was known anyway, and an assumed label gave the side a second route |
+| **Cause** | The finder noted for each stretch that two sides were *settled* as soon as an answer was known. But the answer was about a route through the disputed length. It said nothing about the other route |
+| **Correction** | Only a comparison without a disputed length settles a stretch. The [proof](milestone-1-proposal.md#5-proof) now states that condition |
+| **Established labels** | Never affected: they are searched before assumed ones |
+
+**Permanent tests:** the two lines below, 20,000 crowded lines in every full run, and two deliberate mistakes that bring the defect back.
+After the correction, 500,000 more generated lines showed nothing.
+
+**Two lines to become reference cases 69 and 70, waiting for the user to check them by hand.** They are in `AdversarialLineTests`. All extents
+are established unless marked *assumed*. Coverage and the other results for the line are not worked out yet.
+
+*Candidate 69.* Points at 0, 37, 93, 181. `A 0–2 93.40`, `A 2–3 87.39`, `U 0–3 180.79`, `B 0–3 180.79`, `B 0–3 180.80`,
+`B 0–1 37.01` (assumed), `B 1–3 143.88`.
+
+| Expected | Totals | Difference / limit | Severity |
+| --- | --- | --- | --- |
+| The three labels on 0–3 | 180.79, 180.79 and 180.80 | 0.01 / 0.01 | High, contradiction |
+| A 0–2, 2–3 against U 0–3 | 180.79 and 180.79 | 0 / 0.015 | None |
+| A 0–2, 2–3 against B 0–1, 1–3 | 180.79 and 180.89 | 0.10 / 0.02 | Warning, relies on an assumed extent |
+
+Before the correction, the last row was missing, and B 0–1, 1–3 against B 0–3 was called unresolved.
+
+*Candidate 70*, for a label of unknown side. Points at 0, 50, 80, 100, 140. `A 0–1 50.00`, `A 0–1 50.01`, `A 1–4 90.00`, `A 2–4 60.00`,
+`A 3–4 40.00`, `B 0–1 50.00`, `B 1–2 30.00`, `U 0–2 80.00`, `U 0–4 140.00`, `A 0–3 100.10` (assumed).
+
+| Expected | Totals | Difference / limit | Severity |
+| --- | --- | --- | --- |
+| The three labels on 0–1 | 50.00, 50.00 and 50.01 | 0.01 / 0.01 | High, contradiction |
+| B 0–1, 1–2 against U 0–2 | 80.00 and 80.00 | 0 / 0.015 | None |
+| B 1–2, A 2–4 against A 1–4, mixed | 90.00 and 90.00 | 0 / 0.015 | None |
+| U 0–2, A 2–4 against U 0–4, mixed | 140.00 and 140.00 | 0 / 0.015 | None |
+| A 0–3, 3–4 against U 0–4 | 140.10 and 140.00 | 0.10 / 0.015 | Warning, relies on an assumed extent |
+
+A 0–1, 1–4 against U 0–4 is not listed, although A 0–1 is disputed: its result follows from the first four rows.
+
 ### What it does not show
 
 - Longer lines than 8 points are checked for the number of comparisons and for single errors, not against a complete list.
-- Whether the severity of the whole line is right. A comparison that is not listed can be High although the listed ones are Warnings
-  (case 56). That is step 6B.
+- **Whether the severity of the whole line is right.** A comparison that is not listed can be High although the listed ones are Warnings
+  (case 56). Step 6B [has to resolve that](milestone-1-consistency-design.md#required-no-hidden-high).
+- Which labels are protected. The finder is not told, and compares all of them.
 - Anything about reading drawings. Whether the extents given to the finder are right is Milestone 2.
 
 ## Deliberate mistakes in production
@@ -286,6 +326,7 @@ in total, not what it keeps.
 - **Slowest for its size:** totals that all end at one point, and every extent labeled. Neither grows faster than the square of the
   number of labels in these measurements.
 - The last line reaches the limit of 100,000 comparisons, and says so.
+
 ## Checking the data tests themselves
 
 On 2026-12-30, eight mistakes were put into the case data one at a time: a wrong total, a wrong limit, a wrong outcome, a

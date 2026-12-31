@@ -1,7 +1,7 @@
 # Milestone 1 design: dimension arithmetic engine
 
-**Status: revision 6. Approved in principle.** Steps 1 to 4 are accepted. Step 5, which finds the comparisons on a line and has
-them evaluated, is done and waits for review. **Production cannot judge a line yet:** that needs steps 6 and 6B. See
+**Status: revision 6. Approved in principle.** Steps 1 to 5 are accepted. Production finds the
+comparisons on a line and has them evaluated. **It cannot judge a line yet:** that needs steps 6 and 6B. See
 [section 14](#14-steps-and-acceptance).
 
 The engine takes the displayed dimensions along one straight line, finds every meaningful comparison, does the
@@ -200,7 +200,7 @@ for the line, and it does not say "pass".
 Displayed values are read in one place only, to find out whether labels *of the same extent* differ. That decides which
 chains need a choice (step 5 above). No other value has any influence, and a test changes all of them to show it.
 
-**Differences from the text above**
+**Differences from the text above** (accepted)
 
 | Difference | Why |
 | --- | --- |
@@ -212,7 +212,8 @@ chains need a choice (step 5 above). No other value has any influence, and a tes
 whenever *that start* leads to nothing that settles it, although a combination of other starts might. The mixed step also cannot
 use links through a length on which the sides differ. Such a comparison is correct and hides nothing. Removing it would need the
 exact calculation at every step, and would sometimes remove the only High one. With errors of 0.01, that is so on 334 of the
-59,049 five-point layouts. So it stays.
+59,049 five-point layouts. **Decided: they are kept**, because they help a reviewer. They do not make sure that every High one is
+listed. That is [step 6B](milestone-1-consistency-design.md#required-no-hidden-high).
 
 #### Assumed extents in the search
 
@@ -246,7 +247,7 @@ before *v*.
 Otherwise the stretch was compared directly, and any other route on the same side is covered by the start rule. That holds only
 if the comparison used no disputed dimension. If it did, knowing its result says nothing about the undisputed routes of that side,
 so they still have to be compared. The first version of the finder missed that condition
-([how it was found](testing.md#what-the-work-found-1)).
+([the defect](testing.md#the-defect-in-the-finder)).
 
 **Mixed.** The start rule applies again. Links carried over from steps 1 to 3 are comparisons whose differences are
 already known, between routes that are also allowed here. Without that condition the proof would fail: a link that relies
@@ -686,7 +687,7 @@ in [all small groups tested](testing.md#production-arithmetic).
 | 2 | All reference cases as data | The user has reviewed them. Not reported as passing | Accepted |
 | 3 | Exhaustive reference implementation, in the test project | It agrees with the hand-calculated cases. **The user has reviewed it before the engine is written** | Accepted |
 | 4 | Arithmetic, rounding, severity | Section 8 results for comparisons entered by hand | Accepted |
-| 5 | Comparison finder: same extent, one side, two sides, mixed, unresolved | It passes "nothing false" and "nothing lost" on all generated lines, and finds what the hand-calculated cases list | For review |
+| 5 | Comparison finder: same extent, one side, two sides, mixed, unresolved | It passes "nothing false" and "nothing lost" on all generated lines, and finds what the hand-calculated cases list | Accepted |
 | 6 | Coverage, confidence, issues, order | All reference cases pass, except for consistency | Not authorized |
 | 6B | [Whether all labels can be right at once](milestone-1-consistency-design.md) | Its own acceptance list. Only now can a line pass | Design only |
 | 7 | Remaining deliberate faults, stress cases | Each fault is caught. Times are reported | Not authorized |
@@ -708,7 +709,10 @@ in [all small groups tested](testing.md#production-arithmetic).
 | 3d | Assumed extents do not establish full coverage. It is full only if it would also be full without them. Full coverage alone never means a pass | 31, 46, 57, 61b, 68 |
 | 3e | Several assumed labels on one side and extent are compared with each other. A group is a contradiction if any pair is one. Units are compared separately, and such a line never has full coverage | 67, 68 |
 | 3f | Removing every assumed label leaves the established comparisons unchanged. Established and assumed labels may share a group only if that holds. [It does not](#assumed-extents-in-the-search), so they are separate | 57, 68b |
+| 3g | Comparisons that follow from others are kept if the finder lists them | 56 |
 | 4 | Relationships that need subtraction are deferred, reported as unsupported and never as passing | 53, 58 |
 | 5 | The contradiction rule comes before the midpoint rule | 21a |
 | 6 | Step 6B will check whether all labels of a line can be right at once. Designed now, implemented later. `LineAssessment` will then require its answer, and only "possible" allows a pass | 51, 56, 59, 62, 63 |
 | 7 | Statistical severity stays deferred | 38, 39 |
+| 8 | The two lines that guard the [defect found in step 5](testing.md#the-defect-in-the-finder) become cases 69 and 70. In principle: the user checks them by hand first. Until then they are ordinary tests | |
+| 9 | The [speed and the limits](#12-complexity-and-performance) of the finder are accepted | |

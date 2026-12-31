@@ -1,18 +1,18 @@
 # Session handoff
 
-Last updated 2026-12-31, after Milestone 1 step 5.
+Last updated 2026-12-31, at the end of the session in which Milestone 1 step 5 was accepted.
 
 ## Where things stand
 
 - **Goal:** a QA suite for subdivision plats. The first feature checks that displayed dimensions add up.
 - **Milestone 0:** accepted and cleaned up. The [regression checks in Civil 3D](milestone-0-regression.md) are open.
-- **Milestone 1:** the [design](milestone-1-proposal.md) is approved in principle. Steps 1 to 4 are accepted. Step 5, the
-  [comparison finder](milestone-1-proposal.md#the-finder-as-implemented), is done and waits for review. It finds and evaluates the
-  comparisons on a line, but does not judge the line. **Do not start step 6 without approval.**
+- **Milestone 1:** the [design](milestone-1-proposal.md) is approved in principle. Steps 1 to 5 are accepted. The
+  [comparison finder](milestone-1-proposal.md#the-finder-as-implemented) finds and evaluates the comparisons on a line, but does not
+  judge the line. **Do not implement step 6 before the user has approved its design.**
 - **Step 6B**, whether all labels can be right at once, is [designed](milestone-1-consistency-design.md) (revision 2, approved in
   principle) but not authorized. A search that records strictness as yes or no would miss conflicts. The design explains why.
-- **Git:** local commits only, on `milestone-0-annotation-probe`. Nothing is pushed or merged. Do neither without explicit
-  approval.
+- **Git:** branch `milestone-0-annotation-probe`, pushed to `origin` at the end of that session. The GitHub repository is
+  **public**. Nothing is merged into `main`. Push or merge only when the user asks for it.
 - **Baseline:** 199 existing and 1,386 QA Core tests pass, none is skipped, with three known MSB3277 warnings. See
   [testing.md](testing.md).
 
@@ -32,7 +32,9 @@ Last updated 2026-12-31, after Milestone 1 step 5.
 - All labels can agree while a relationship that needs subtraction is wrong (case 58). That must never count as full coverage.
 - Removing every assumed label must leave the established comparisons exactly as they were. The finder therefore searches twice.
 - That the answer to a disputed comparison is known does not mean that both sides are settled. The finder got this wrong at first,
-  and only one random line in about 170,000 showed it.
+  and only one random line in about 170,000 showed it ([details](testing.md#the-defect-in-the-finder)).
+- Comparisons that follow from others are kept. A High one can still be missing from the list, so **step 6B has to make sure that
+  [no High stays hidden](milestone-1-consistency-design.md#required-no-hidden-high)**.
 
 Evidence and limits are in [architecture.md](architecture.md#what-the-live-experiments-have-shown).
 
@@ -49,10 +51,17 @@ Evidence and limits are in [architecture.md](architecture.md#what-the-live-exper
 
 1. The [regression checks](milestone-0-regression.md): the five `Parcel.*` nodes, development revision 4, and package
    separation.
-2. Review of step 5.
+2. **First thing next session:** check [candidates 69 and 70](testing.md#the-defect-in-the-finder) by hand. If they are right, they become
+   numbered reference cases, with coverage and the other results for the line worked out as well.
+3. Approval of the step 6 design, once it is written.
 
 ## Next steps
 
-1. After approval, step 6: coverage, issues, suggested review locations and order. Then step 6B, before anything may pass.
-2. Before Milestone 2: work out how to establish a spanning label's extent, and go through
+1. The user reviews candidates 69 and 70.
+2. Plan and design step 6, without code: coverage, confidence of the line, [issues and suggested review
+   locations](milestone-1-proposal.md#7-from-comparisons-to-findings), and [identity and order](milestone-1-proposal.md#10-identity-and-order).
+   Proposed acceptance: every hand-worked case matches; coverage equals the reference on every generated line; grouping drops nothing;
+   assumed labels never complete the coverage; and nothing can say "agrees without reservation" before step 6B.
+3. After approval, step 6. Then step 6B, before anything may pass.
+4. Before Milestone 2: work out how to establish a spanning label's extent, and go through
    [what production use still requires](roadmap.md#required-before-production-use).

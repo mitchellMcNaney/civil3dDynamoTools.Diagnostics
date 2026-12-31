@@ -1,6 +1,6 @@
 # Milestone 0 regression checks in Civil 3D
 
-**Status: open.** The user runs these. They must pass before anything is merged or pushed.
+**Status: open.** The user runs these. They must pass before anything is merged into `main` or distributed.
 
 Use synthetic scratch drawings on a local drive. Do the parts in this order.
 

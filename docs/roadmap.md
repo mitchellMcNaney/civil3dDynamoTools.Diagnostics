@@ -5,11 +5,10 @@
 **Milestone 0: accepted as a successful feasibility investigation.** Displayed text and parcel geometry can be
 read from an isolated in-memory copy of the saved drawing without changing the active one. This was shown on one
 synthetic drawing. Unsafe experimental code is removed, and the rest is in a separate development-only package. The
-[regression checks in Civil 3D](milestone-0-regression.md) are still open. Nothing is merged or pushed until they pass.
+[regression checks in Civil 3D](milestone-0-regression.md) are still open. Nothing is merged until they pass.
 
-**Milestone 1: steps 1 to 4 accepted, step 5 done and waiting for review.** Production finds the comparisons on a line and
-evaluates them. It cannot judge a line: coverage, issues and the answer "agrees without reservation" are step 6, which is only a
-[design](milestone-1-proposal.md). [Step 6B](milestone-1-consistency-design.md), whether all labels can be right at once, is designed only.
+**Milestone 1: steps 1 to 5 accepted.** Production finds the comparisons on a line and evaluates them. It cannot judge a line:
+coverage, issues and the answer "agrees without reservation" are step 6. Its design comes first and needs approval. [Step 6B](milestone-1-consistency-design.md), whether all labels can be right at once, is designed only.
 
 Baseline: 199 existing tests, 1,386 QA Core tests, none skipped, and three known MSB3277 warnings. What the
 tests do and do not show is in [testing.md](testing.md). The code that talks to Civil 3D has no automated tests; only live

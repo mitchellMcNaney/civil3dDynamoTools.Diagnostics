@@ -89,6 +89,8 @@ statistics.
   Warning, and it never completes the coverage. Removing every label with an assumed extent leaves the established
   comparisons exactly as they were.
 - Full coverage alone never means a pass.
+- Comparisons that follow from others are kept if the finder lists them. Even so, a High one can be missing from the list. The line
+  as a whole must still be High. [Step 6B](milestone-1-consistency-design.md#required-no-hidden-high) has to ensure that.
 - "Compatible with rounding" describes one comparison. It says neither that rounding is the cause, nor that the whole
   line is consistent.
 - Arithmetic never proves which label is wrong. A High finding may suggest where to look first, and keeps all
