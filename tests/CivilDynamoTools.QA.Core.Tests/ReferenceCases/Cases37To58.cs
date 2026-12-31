@@ -248,7 +248,8 @@ internal static partial class Cases
                     Confidence = RelationshipConfidence.Low, Blockers = AdjustmentBlockers.AssumedExtent,
                 },
             ],
-            Coverage = Full, Differences = NoneFound, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
+            Limitations = [new(AssumedExtent, "B0-4")],
+            Coverage = Partial, Differences = NoneFound, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
             Why = "A numerical match does not prove the relationship.",
         },
         new("47a", "One label supplied twice, alone")
@@ -504,6 +505,6 @@ internal static partial class Cases
     public static IReadOnlyList<ReferenceCase> All =>
     [
         .. WholeAndParts, .. OppositeAndMixed, .. DuplicatesAndPrecision, .. GapsAndUnknowns, .. GeometryAndOrder,
-        .. LongLinesAndLimits, .. StructureAndEvidence, .. ConsistencyAndRepetition,
+        .. LongLinesAndLimits, .. StructureAndEvidence, .. ConsistencyAndRepetition, .. UnitsAndAssumptions,
     ];
 }

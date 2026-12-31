@@ -32,6 +32,7 @@ public sealed class DimensionedLine
 {
     private readonly FrozenDictionary<PointId, int> _positions;
     private readonly FrozenDictionary<SourceId, Dimension> _bySource;
+    private readonly ILookup<PointPair, Dimension> _byExtent;
 
     private DimensionedLine(
         string id,
@@ -49,6 +50,7 @@ public sealed class DimensionedLine
         ConflictingRecords = conflicting;
         _positions = points.Select((point, index) => (point.Id, index)).ToFrozenDictionary(p => p.Id, p => p.index);
         _bySource = dimensions.ToFrozenDictionary(dimension => dimension.Source);
+        _byExtent = dimensions.Where(d => d.Extent is SpanExtent).ToLookup(d => ((SpanExtent)d.Extent).Ends);
     }
 
     public string Id { get; }
@@ -120,6 +122,9 @@ public sealed class DimensionedLine
 
     internal bool Has(Dimension dimension) =>
         _bySource.TryGetValue(dimension.Source, out var found) && found == dimension;
+
+    /// <summary>All dimensions with these ends, in order of source.</summary>
+    internal IEnumerable<Dimension> WithExtent(PointPair ends) => _byExtent[ends];
 
     /// <summary>Position of a point along the line, starting at 0.</summary>
     public int PositionOf(PointId point) =>

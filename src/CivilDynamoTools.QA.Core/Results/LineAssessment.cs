@@ -45,6 +45,8 @@ public enum CoverageLimitationKind
     ConflictingRecords,
     /// <summary>A comparison would need a choice between different values.</summary>
     UnresolvedComparison,
+    /// <summary>Compared, but only by relying on this assumed extent. That does not count as full coverage.</summary>
+    AssumedExtent,
 }
 
 /// <summary>One reason why a line was not fully checked, with the labels or the stretch it concerns.</summary>

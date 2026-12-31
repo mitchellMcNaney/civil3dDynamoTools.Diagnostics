@@ -26,16 +26,16 @@ public class ReferenceCaseDataTests
 
     // Completeness
 
-    [Fact(Skip = "Not implemented. The comparison engine is Milestone 1 step 5 and needs approval first.")]
+    [Fact(Skip = "Not implemented. Choosing the comparisons is Milestone 1 step 5 and needs approval first.")]
     public void The_engine_gives_the_expected_results() => throw new NotImplementedException();
 
     [Fact]
-    public void All_66_numbers_are_present_once_and_match_the_document()
+    public void All_68_numbers_are_present_once_and_match_the_document()
     {
         var ids = Cases.All.Select(c => c.Id).ToList();
-        Assert.Equal(91, ids.Count);
+        Assert.Equal(101, ids.Count);
         Assert.Equal(ids.Count, ids.Distinct().Count());
-        Assert.Equal(Enumerable.Range(1, 66), ids.Select(id => int.Parse(id.TrimEnd('a', 'b', 'c', 'd', 'e', 'f'))).Distinct());
+        Assert.Equal(Enumerable.Range(1, 68), ids.Select(id => int.Parse(id.TrimEnd('a', 'b', 'c', 'd', 'e', 'f'))).Distinct());
 
         var documented = Regex.Matches(File.ReadAllText(DocumentPath()), @"^\| (\d+[a-f]?) \|", RegexOptions.Multiline)
             .Select(match => match.Groups[1].Value);
@@ -164,8 +164,16 @@ public class ReferenceCaseDataTests
             .GroupBy(l => (l.From, l.To, l.Unit))
             .Where(g => g.Count() > 1);
 
-        Assert.All(sameExtent, group => Assert.Contains(c.Comparisons, x =>
-            x.Routes.Order().SequenceEqual(group.Select(l => l.Key).Order())));
+        // Established labels as one group. An assumed one is compared with each of the others.
+        Assert.All(sameExtent, group =>
+        {
+            var established = group.Where(l => l.Status == ExtentStatus.Established).Select(l => l.Key).Order().ToList();
+            if (established.Count > 1)
+                Assert.Contains(c.Comparisons, x => x.Routes.Order().SequenceEqual(established));
+            Assert.All(group.Where(l => l.Status == ExtentStatus.Assumed), assumed =>
+                Assert.All(group.Where(l => l != assumed), other => Assert.Contains(c.Comparisons, x =>
+                    x.Routes.Order().SequenceEqual(new[] { assumed.Key, other.Key }.Order()))));
+        });
     }
 
     [Theory]
@@ -183,7 +191,8 @@ public class ReferenceCaseDataTests
         foreach (var x in c.Comparisons)
         {
             var comparison = Comparison.Create(RoutesOf(x.Start, x.Routes),
-                new ArithmeticResult(x.Difference, x.Limit, x.Outcome, x.Severity, x.Contradiction));
+                new ArithmeticResult(x.Difference, x.Limit, x.Outcome, x.Severity, x.Contradiction,
+                    severityLimitedByAssumption: x.Outcome == ArithmeticOutcome.NotExplainedByRounding && x.Severity == Severity.Warning));
 
             Assert.Equal(CaseLabel.PointOf(x.End), comparison.End);
             Assert.Equal(x.Mixed, comparison.IsMixed);
@@ -198,7 +207,8 @@ public class ReferenceCaseDataTests
 
             Assert.Equal(CaseLabel.PointOf(x.End), comparison.End);
             Assert.Equal(x.Mixed, comparison.IsMixed);
-            Assert.Equal(AdjustmentBlockers.Unresolved, comparison.AdjustmentBlockers);
+            var usesAssumed = x.Routes.SelectMany(route => LabelsOf(c, route)).Any(l => l.Status == ExtentStatus.Assumed);
+            Assert.Equal(AdjustmentBlockers.Unresolved | (usesAssumed ? AdjustmentBlockers.AssumedExtent : 0), comparison.AdjustmentBlockers);
         }
 
         static PointPair Pair((int One, int Other) p) => new(CaseLabel.PointOf(p.One), CaseLabel.PointOf(p.Other));
@@ -329,5 +339,14 @@ public class ReferenceCaseDataTests
 
     [Fact]
     public void Open_questions_stay_visible() =>
-        Assert.Equal(["61b"], Cases.All.Where(c => c.OpenQuestion is not null).Select(c => c.Id));
+        Assert.Empty(Cases.All.Where(c => c.OpenQuestion is not null).Select(c => c.Id));
+
+    [Fact]
+    public void Full_coverage_never_rests_on_an_assumed_extent() =>
+        // Without its assumed labels, every established label is still compared.
+        Assert.All(Cases.All.Where(c => c.Coverage == EvaluationCoverage.Full), c =>
+        {
+            var safe = c.Comparisons.Where(x => x.Confidence == RelationshipConfidence.Normal).SelectMany(x => x.Routes).SelectMany(Keys).ToHashSet();
+            Assert.All(c.Labels.Where(l => l.Status == ExtentStatus.Established && !l.PlattedOnly), l => Assert.Contains(l.Key, safe));
+        });
 }

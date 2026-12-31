@@ -44,7 +44,8 @@ internal partial class ReferenceEngine
             && analysis.Labels.Select(l => l.Unit).Distinct().Count() == 1
             && !analysis.Unresolved.Any()
             && NeighborStretches(line).All(s => analysis.Labels.Any(l => Covers(l, s)))
-            && EveryLoopIsChecked(analysis);
+            && EveryLoopIsChecked(analysis)
+            && !DependsOnAssumedExtents(analysis);
         var coverage = evaluated.Count == 0 ? EvaluationCoverage.None
             : full ? EvaluationCoverage.Full
             : EvaluationCoverage.Partial;
@@ -64,6 +65,22 @@ internal partial class ReferenceEngine
             close,
             coverage == EvaluationCoverage.Full && differences == DifferenceStatus.NoneFound && !assumed && close.IsEmpty,
             SuggestedReview(analysis.Labels, evaluated));
+    }
+
+    /// <summary>
+    /// Something counts as checked only because an extent was assumed: a label, a stretch or a relationship. An assumed
+    /// label next to a line that is complete without it does no harm.
+    /// </summary>
+    protected virtual bool DependsOnAssumedExtents(Analysis analysis)
+    {
+        var all = analysis.Evaluated.ToList();
+        var safe = all.Where(p => !p.ReliesOnAssumedExtent).ToList();
+        var labels = analysis.Labels.Where(l => l.Established).ToList();
+
+        return labels.Any(l => all.Any(p => p.Labels.Contains(l)) && !safe.Any(p => p.Labels.Contains(l)))
+            || NeighborStretches(analysis.Line).Any(s => analysis.Labels.Any(l => Covers(l, s)) && !labels.Any(l => Covers(l, s)))
+            || (RowSpan.RankOf(all.Select(p => p.Row)) == IndependentLoops(analysis.Labels)
+                && RowSpan.RankOf(safe.Select(p => p.Row)) < IndependentLoops(labels));
     }
 
     /// <summary>
@@ -99,7 +116,7 @@ internal partial class ReferenceEngine
     private static bool HasMeasuredCounterpart(Dimension platted, List<Dimension> measured) =>
         platted.Extent is SpanExtent own && measured.Any(d => d.Extent is SpanExtent other && other.Ends == own.Ends);
 
-    private static ImmutableArray<Reason> Reasons(Analysis analysis, HashSet<Label> compared, List<Dimension> measured)
+    private ImmutableArray<Reason> Reasons(Analysis analysis, HashSet<Label> compared, List<Dimension> measured)
     {
         var line = analysis.Line;
         var labels = analysis.Labels;
@@ -122,6 +139,9 @@ internal partial class ReferenceEngine
         }
         if (labels.Select(l => l.Unit).Distinct().Count() > 1)
             Add(CoverageLimitationKind.DifferentUnits, labels.Select(l => l.Source));
+
+        if (DependsOnAssumedExtents(analysis))
+            Add(CoverageLimitationKind.AssumedExtent, labels.Where(l => !l.Established).Select(l => l.Source));
 
         foreach (var pair in analysis.Unresolved)
             Add(CoverageLimitationKind.UnresolvedComparison, pair.Disputed.Select(l => l.Source), (pair.Start, pair.End));

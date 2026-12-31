@@ -10,17 +10,18 @@ How the QA Core is tested, what the tests show today, and what is planned. Comma
 | `Diagnostics.Geometry.Tests` | The existing geometry and diagnostic logic works | Anything about Civil 3D, which only live checks can |
 | `QA.Core.Tests/Models` | The models keep values exactly, reject malformed input, keep drawing defects, and refuse misleading results | That anything produces correct results |
 | `QA.Core.Tests/ReferenceCases` | The expected results are complete and written without mistakes | That any engine gives these results |
-| `QA.Core.Tests/Reference` | A slow, exhaustive implementation gives these results, and agrees with a second method on every small layout | **Anything about a production engine. There is none yet** |
+| `QA.Core.Tests/Reference` | A slow, exhaustive implementation gives these results, and agrees with a second method on every small layout | Anything about production |
+| `QA.Core.Tests/Arithmetic` | The **production** arithmetic gives these results for comparisons that are supplied to it | **That production finds the right comparisons, or can judge a line. It cannot do either yet** |
 
-One test, `The_engine_gives_the_expected_results`, is skipped on purpose. It keeps the missing *production* engine visible in every
-run. Replace it when the engine exists, and never turn it into an empty passing test.
+One test, `The_engine_gives_the_expected_results`, is skipped on purpose. It keeps visible in every run that
+production cannot choose comparisons. Replace it when it can, and never turn it into an empty passing test.
 
 Many reference tests run once per case, so the number of tests is much larger than the number of rules they check.
 
 ## Reference cases
 
-[The document](milestone-1-reference-cases.md) explains the cases. `ReferenceCases/Cases01To36.cs`, `Cases37To58.cs` and
-`Cases59To66.cs` hold the same cases as data. If one changes, change the other. A test checks only that both have the same case numbers.
+[The document](milestone-1-reference-cases.md) explains the cases. The four files
+`ReferenceCases/Cases*.cs` hold the same cases as data. If one changes, change the other. A test checks only that both have the same case numbers.
 
 **Expected results are worked out by hand and written down.** No code calculates them. The data tests check what was
 written:
@@ -44,7 +45,7 @@ information is the same in that stretch, not that the routes are identical.
 
 `Reference/` holds a second, slow and simple implementation of the written rules. It lists **every** allowed comparison on a
 small line, instead of choosing some. It is the standard for the future production engine, never ships, and may share only
-the input models with it. **There is no production engine yet, so nothing has been compared with one.**
+the input models with it. So far only the [production arithmetic](#production-arithmetic) has been compared with it.
 
 | File | Contents |
 | --- | --- |
@@ -79,13 +80,13 @@ Rank says nothing about severity, confidence, coverage or usefulness. See
 
 | Evidence | Lines | Shows |
 | --- | --- | --- |
-| Hand-worked cases | 91 | All agree: comparisons, totals, limits, severity, confidence, unresolved, unchecked, coverage, suggested review |
+| Hand-worked cases | 101 | All agree: comparisons, totals, limits, severity, confidence, unresolved, unchecked, coverage, suggested review |
 | Five points, every layout | 59,049 (590,490 stretches) | The second method finds the same number of comparisons, and the same rank in every stretch |
 | Four points, every layout, with equal and with contradicting sides | 2 × 4,096 (24,576 stretches each) | The same |
 | Random, fixed seeds | 5,000 | The same, with the situations below |
 | Values on every five-point layout | 5 × 59,049 | Exact labels agree. Rounded ones never exceed the limit. Differences equal the errors put in |
-| Changes that must not matter | 9 kinds, on 5,091 lines each | Order, direction, side names, position, unused points, repeated records, other groups |
-| Deliberate mistakes | 14 in rules, 7 in reporting | Each caught by the case chosen for it beforehand. 9 of the 14 are about choosing comparisons, and the second method catches those too |
+| Changes that must not matter | 9 kinds, on 5,101 lines each | Order, direction, side names, position, unused points, repeated records, other groups |
+| Deliberate mistakes | 16 in rules, 7 in reporting | Each caught by the case chosen for it beforehand. 9 of the 16 are about choosing comparisons, and the second method catches those too |
 
 **Restrictions of the generated lines**
 
@@ -114,7 +115,7 @@ Rank says nothing about severity, confidence, coverage or usefulness. See
   extents of case 41: 0–2, 0–3, 1–2, 1–3, 2–4 and 3–4. So case 41 is the only kind of counterexample with five points under
   these restrictions, and there is none with four.
 - **Three points the design left open:** several assumed labels on one side and extent, a group with a contradiction and an
-  even larger difference, and coverage of a line with two units. The answers are now in the design, for review.
+  even larger difference, and coverage of a line with two units. The answers are now approved.
 
 ### What it does not show
 
@@ -126,7 +127,7 @@ Rank says nothing about severity, confidence, coverage or usefulness. See
   misunderstand. Only the hand-worked cases can. It does not look at arithmetic or severity.
 - The hand-worked cases and the reference implementation were written by the same author. An independent review of the
   cases is therefore still valuable.
-- Two units on one line are covered only by case 25.
+- Two units on one line are covered only by cases 25 and 67.
 - `ReportChecker` has been tried on complete, reduced and faulty lists, but not on a production result. Grouping, order,
   identities and resource limits belong to production and are not covered.
 
@@ -146,7 +147,7 @@ than the total.
 
 | Part | Time |
 | --- | --- |
-| All QA Core tests | 1.5 minutes |
+| All QA Core tests | 2.3 minutes |
 | Without `Category=Exhaustive` | 1 s, plus startup |
 | Second method, 59,049 layouts | 6 s |
 | Values on every layout | 25 s |
@@ -158,7 +159,40 @@ Nothing was reduced to save time. The reference implementation refuses lines wit
 instead of cutting them short. It cannot compare 10,000 labels on one extent, which are 49,995,000 pairs. The
 [design](milestone-1-proposal.md#12-complexity-and-performance) describes how production can avoid that.
 
-## Planned for the production engine (step 5)
+## Production arithmetic
+
+`ComparisonArithmetic` is the first production code that calculates. In every test, the comparison is **supplied**: by a
+hand-worked case, or by the reference implementation. The two share no code for totals, limits, outcomes or severity.
+
+| Evidence | Amount | Shows |
+| --- | --- | --- |
+| Hand-worked cases | 101 | Every listed comparison: difference, sign, limit, outcome, severity, confidence, deciding pair, disputed labels |
+| Every comparison on the generated lines above, plus the random ones with two units | 1,775,544 evaluated, 30,663 unresolved, 13,681 refused | The same answer as the reference implementation. Reversing the routes changes only the sign |
+| Labels with the same extent on those lines | 29,356 groups | The severity of the most serious pair |
+| Every group of 2, 3 or 4 out of 18 labels, in every order | 111,132 groups | Exactly the result of comparing every pair, by a third calculation in whole numbers |
+| Random groups of 5 to 29 labels | 2,000, each in two orders | The same |
+| Limits | 9 precisions, both directions | The outcome changes exactly one last place below, at and above the limit |
+| Extremes | 5,000 lots of 999,999,999.99999999 on each side | A difference of 0.00000001 is found |
+| Deliberate mistakes in the production source | 38, one at a time | Each is caught |
+
+**Deliberate mistakes in production.** `tests/Test-ProductionFaults.ps1` copies the production source into an ignored folder,
+changes one rule at a time, and runs these tests against the result. It first shows that unchanged code passes. Run it
+after changing the arithmetic. It takes about 25 minutes.
+
+**One difference in wording, none in results.** If a comparison needs a choice between values, the arithmetic says *unresolved*.
+The reference implementation sometimes says *already known*, because other comparisons on the line give the answer. One
+comparison alone cannot show that. It belongs to choosing comparisons, in step 5.
+
+**What it cannot solve.** In cases 51, 59a to 59d, 63a and 63b, *no* allowed comparison is High, although the labels cannot all be
+right without help from midpoints. In cases 56, 62 and 64a one is, but it is not among those listed. Tests show both. Only
+step 6B resolves them.
+
+| Labels on one extent | Pairs | Time |
+| --- | --- | --- |
+| 10,000 | 49,995,000, not compared one by one | Under 0.1 s |
+| 100,000 | 4,999,950,000, not compared one by one | 0.6 s |
+
+## Planned for choosing comparisons (step 5)
 
 For every stretch of every line above, using `ReportChecker`:
 

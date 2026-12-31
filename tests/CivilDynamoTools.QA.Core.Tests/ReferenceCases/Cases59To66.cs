@@ -145,6 +145,7 @@ internal static partial class Cases
             [
                 TooLarge(0, 2, "A0-1 A1-2", "B0-2", 110.01m, 110.51m, 0.50m, 0.015m) with
                 {
+                    Severity = Severity.Warning,
                     Confidence = RelationshipConfidence.Low, Blockers = AdjustmentBlockers.AssumedExtent,
                 },
                 Agree(0, 4, FourLots, "B0-4", 225.01m, 0.025m),
@@ -152,9 +153,8 @@ internal static partial class Cases
             Coverage = Full, Differences = Found, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
             Consistency = PossibleAt(0m, 50m, 110.006m, 185.006m, 225.006m),
             ConsistencyWithAssumed = Impossible(new Conflict("B0-2", "A0-1 A1-2")),
-            OpenQuestion = "The current rules give High with low confidence. A wrong assumption explains the difference " +
-                "at least as well as a wrong label, so should this be a Warning instead?",
-            Why = "The established labels agree. The difference exists only if the assumption is right.",
+            Why = "The established labels agree and cover everything. The difference exists only if the assumption is right, " +
+                "so it is a Warning. That rounding cannot explain it stays visible.",
         },
 
         new("62", "Two separate groups that are each impossible")

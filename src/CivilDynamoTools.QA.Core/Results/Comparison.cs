@@ -3,8 +3,8 @@ using CivilDynamoTools.QA.Core.Lines;
 
 namespace CivilDynamoTools.QA.Core.Results;
 
-// These types hold and protect results. They do not choose comparisons or calculate anything: that is
-// proposed in docs/milestone-1-proposal.md and not implemented yet.
+// These types hold and protect results. They do not calculate anything: see ComparisonArithmetic. Nothing
+// chooses which comparisons to make yet. That is proposed in docs/milestone-1-proposal.md.
 
 /// <summary>A chain of measured dimensions, each starting where the previous one ends.</summary>
 public sealed class Route
@@ -114,16 +114,22 @@ public sealed class Comparison
 
     public bool IsMixed => Routes.Any(route => route.IsMixed);
 
+    /// <summary>
+    /// Low if the result depends on an assumed extent. A difference in a group depends only on the pair that
+    /// decides, so an assumed label cannot weaken a contradiction between two others. An agreement is about all labels.
+    /// </summary>
     // Derived from the evidence, so a caller cannot state more confidence than the evidence supports.
     public RelationshipConfidence Confidence =>
-        Dimensions.All(IsEstablished) ? RelationshipConfidence.Normal : RelationshipConfidence.Low;
+        Evaluation is ArithmeticResult { Difference: > 0, Pairs: [var deciding, ..] }
+            ? deciding.ReliesOnAssumedExtent ? RelationshipConfidence.Low : RelationshipConfidence.Normal
+            : Dimensions.All(IsEstablished) ? RelationshipConfidence.Normal : RelationshipConfidence.Low;
 
     public AdjustmentBlockers AdjustmentBlockers
     {
         get
         {
             var blockers = AdjustmentBlockers.NoneInThisComparison;
-            if (Confidence == RelationshipConfidence.Low) blockers |= AdjustmentBlockers.AssumedExtent;
+            if (!Dimensions.All(IsEstablished)) blockers |= AdjustmentBlockers.AssumedExtent;
             if (Dimensions.Any(d => d.Side == LineSide.Unknown)) blockers |= AdjustmentBlockers.UnknownSide;
             if (Evaluation is ArithmeticResult { IsContradiction: true }) blockers |= AdjustmentBlockers.Contradiction;
             if (Evaluation is UnresolvedResult) blockers |= AdjustmentBlockers.Unresolved;
@@ -134,38 +140,36 @@ public sealed class Comparison
     /// <summary>
     /// Checks the rules that every comparison must meet, whatever chose it.
     /// </summary>
+    /// <param name="evaluation">
+    /// Checked against the evidence, but its numbers are not calculated again. Use
+    /// <see cref="Arithmetic.ComparisonArithmetic"/> to obtain it.
+    /// </param>
     public static Comparison Create(IEnumerable<Route> routes, Evaluation evaluation)
     {
         var all = Guard.Items(routes, nameof(routes));
         Guard.NotNull(evaluation, nameof(evaluation));
-
-        if (all.Length < 2)
-            throw new ArgumentException("A comparison needs at least two routes.", nameof(routes));
-        if (all.Any(r => r.Start != all[0].Start || r.End != all[0].End))
-            throw new ArgumentException("All routes must have the same start and end.", nameof(routes));
-        if (all.Length > 2 && all.Any(r => r.Dimensions.Length > 1))
-            throw new ArgumentException(
-                "Only single dimensions with the same extent can be compared as a group.", nameof(routes));
+        CheckRoutes(all);
 
         var dimensions = all.SelectMany(r => r.Dimensions).ToList();
-        if (dimensions.DistinctBy(d => d.Source).Count() != dimensions.Count)
-            throw new ArgumentException("A label cannot confirm itself: it occurs twice.", nameof(routes));
-        if (dimensions.DistinctBy(d => d.Measured?.Displayed.Unit).Count() > 1)
-            throw new ArgumentException("Different units cannot be compared.", nameof(routes));
-        if (all.Any(r => r.IsMixed) && !dimensions.All(IsEstablished))
-            throw new ArgumentException("A mixed comparison needs established extents.", nameof(routes));
-
+        var sources = dimensions.Select(d => d.Source).ToHashSet();
         switch (evaluation)
         {
             case ArithmeticResult { IsContradiction: true }
-                when all.Any(r => r.Dimensions.Length > 1) || !dimensions.All(IsEstablished):
-                throw new ArgumentException(
-                    "A contradiction needs single labels on the same established extent.", nameof(evaluation));
+                when all.Any(r => r.Dimensions.Length > 1):
+                throw new ArgumentException("A contradiction needs single labels.", nameof(evaluation));
             case ArithmeticResult { IsContradiction: true }
-                when !dimensions.GroupBy(d => d.Measured?.Displayed.DecimalPlaces)
+                when !dimensions.Where(IsEstablished).GroupBy(d => d.Measured?.Displayed.DecimalPlaces)
                     .Any(g => g.DistinctBy(d => d.Measured?.Displayed.Value).Count() > 1):
                 throw new ArgumentException(
-                    "A contradiction needs different values with the same precision.", nameof(evaluation));
+                    "A contradiction needs different values with the same precision on the same established extent.", nameof(evaluation));
+            case ArithmeticResult { SeverityLimitedByAssumption: true } when dimensions.All(IsEstablished):
+                throw new ArgumentException("No extent is assumed, so nothing limits the severity.", nameof(evaluation));
+            case ArithmeticResult { Severity: Severity.High }
+                when all.Length == 2 ? !dimensions.All(IsEstablished) : dimensions.Count(IsEstablished) < 2:
+                throw new ArgumentException("A difference that relies on an assumed extent is at most a Warning.", nameof(evaluation));
+            case ArithmeticResult result
+                when result.Pairs.Any(p => !Has(p.First) || !Has(p.Second)):
+                throw new ArgumentException("The pairs must consist of labels that were compared.", nameof(evaluation));
             case UnresolvedResult unresolved
                 when !dimensions.Any(d => unresolved.DisputedSources.Contains(d.Source)):
                 throw new ArgumentException(
@@ -173,6 +177,34 @@ public sealed class Comparison
         }
 
         return new Comparison(all, evaluation);
+
+        bool Has(SourceId source) => sources.Contains(source);
+    }
+
+    /// <summary>What does not depend on the values. Throws if these routes may not be compared at all.</summary>
+    internal static void CheckRoutes(ImmutableArray<Route> routes)
+    {
+        if (routes.Length < 2)
+            throw new ArgumentException("A comparison needs at least two routes.", nameof(routes));
+        if (routes.Any(r => r.Start != routes[0].Start || r.End != routes[0].End))
+            throw new ArgumentException("All routes must have the same start and end.", nameof(routes));
+        var hasChain = routes.Any(r => r.Dimensions.Length > 1);
+        if (routes.Length > 2 && hasChain)
+            throw new ArgumentException(
+                "Only single dimensions with the same extent can be compared as a group.", nameof(routes));
+
+        var dimensions = routes.SelectMany(r => r.Dimensions).ToList();
+        if (dimensions.DistinctBy(d => d.Source).Count() != dimensions.Count)
+            throw new ArgumentException("A label cannot confirm itself: it occurs twice.", nameof(routes));
+        if (dimensions.DistinctBy(d => d.Measured?.Displayed.Unit).Count() > 1)
+            throw new ArgumentException("Different units cannot be compared.", nameof(routes));
+        if (routes.Any(r => r.IsMixed) && !dimensions.All(IsEstablished))
+            throw new ArgumentException("A mixed comparison needs established extents.", nameof(routes));
+        // Two labels for one length on one side are the same evidence twice. In a chain they would cancel, but
+        // both would still raise the rounding limit.
+        if (hasChain && dimensions.DistinctBy(d => (d.Side, (d.Extent as SpanExtent)?.Ends)).Count() != dimensions.Count)
+            throw new ArgumentException(
+                "Both routes use the same length of the same side. Compare the rest without it.", nameof(routes));
     }
 
     private static bool IsEstablished(Dimension dimension) => dimension.Extent is SpanExtent { IsEstablished: true };

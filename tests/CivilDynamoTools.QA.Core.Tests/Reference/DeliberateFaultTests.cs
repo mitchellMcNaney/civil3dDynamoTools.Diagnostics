@@ -96,8 +96,20 @@ public class DeliberateFaultTests(ITestOutputHelper output)
         protected override bool EveryLoopIsChecked(Analysis analysis) => true;
     }
 
+    private sealed class ForgetsTheLimitForAssumedExtents : ReferenceEngine
+    {
+        protected override bool MayBeHigh(IEnumerable<Label> labels) => true;
+    }
+
+    private sealed class LetsAssumedExtentsCompleteTheCoverage : ReferenceEngine
+    {
+        protected override bool DependsOnAssumedExtents(Analysis analysis) => false;
+    }
+
     private static readonly Dictionary<string, (ReferenceEngine Engine, string CaughtBy)> Rules = new()
     {
+        ["forgets that an assumed extent limits the severity"] = (new ForgetsTheLimitForAssumedExtents(), "68a"),
+        ["lets an assumed extent complete the coverage"] = (new LetsAssumedExtentsCompleteTheCoverage(), "46"),
         ["allows a gap"] = (new AllowsGaps(), "27"),
         ["takes order for connection"] = (new TakesOrderForConnection(), "41a"),
         ["allows an overlap"] = (new AllowsOverlaps(), "30"),

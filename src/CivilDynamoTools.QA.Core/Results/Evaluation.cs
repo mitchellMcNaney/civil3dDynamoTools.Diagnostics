@@ -35,50 +35,78 @@ public abstract class Evaluation
 }
 
 /// <summary>The comparison was made.</summary>
+/// <remarks>
+/// The outcome says what the numbers show, the severity how important that is, and the confidence of the
+/// <see cref="Comparison"/> how far the relationship can be trusted. None of them replaces another.
+/// </remarks>
 public sealed class ArithmeticResult : Evaluation
 {
-    /// <param name="difference">
-    /// Largest total minus smallest total. In a group of more than two labels, this and the limit describe
-    /// the pair that decides the severity.
-    /// </param>
+    /// <param name="signedDifference">Total of the first route minus total of the second.</param>
     /// <param name="roundingLimit">Half of the last displayed place, added up over all values.</param>
     /// <param name="isContradiction">
     /// Different values on one established extent, with the same precision and unit. Always High.
     /// </param>
+    /// <param name="severityLimitedByAssumption">
+    /// Rounding cannot explain the difference, but it exists only if an assumed extent is right. It is then a
+    /// Warning of any size. Required for that combination, so it cannot happen by mistake.
+    /// </param>
+    /// <param name="pairs">For labels with the same extent. See <see cref="Pairs"/>.</param>
+    /// <param name="alsoShownBy">See <see cref="AlsoShownBy"/>.</param>
     /// <exception cref="ArgumentException">
     /// The parts do not fit together. In particular, a difference can never be recorded as agreement or
     /// without at least a warning.
     /// </exception>
     public ArithmeticResult(
-        decimal difference,
+        decimal signedDifference,
         decimal roundingLimit,
         ArithmeticOutcome outcome,
         Severity severity,
-        bool isContradiction = false)
+        bool isContradiction = false,
+        bool severityLimitedByAssumption = false,
+        IEnumerable<LabelPair>? pairs = null,
+        IEnumerable<SourceId>? alsoShownBy = null)
     {
-        if (difference < 0) throw new ArgumentOutOfRangeException(nameof(difference));
         if (roundingLimit <= 0) throw new ArgumentOutOfRangeException(nameof(roundingLimit));
         Guard.Defined(outcome, nameof(outcome));
         Guard.Defined(severity, nameof(severity));
 
-        if ((difference == 0) != (outcome == ArithmeticOutcome.Agrees))
+        if ((signedDifference == 0) != (outcome == ArithmeticOutcome.Agrees))
             throw new ArgumentException("Totals agree exactly when their difference is zero.", nameof(outcome));
-        if ((difference == 0) != (severity < Severity.Warning))
+        if ((signedDifference == 0) != (severity < Severity.Warning))
             throw new ArgumentException("Every difference is at least a warning, and only a difference is.", nameof(severity));
-        if (isContradiction && difference == 0)
+        if (isContradiction && signedDifference == 0)
             throw new ArgumentException("Equal values do not contradict each other.", nameof(isContradiction));
-        if ((isContradiction || outcome == ArithmeticOutcome.NotExplainedByRounding) != (severity == Severity.High))
+        if (severityLimitedByAssumption && (isContradiction || outcome != ArithmeticOutcome.NotExplainedByRounding))
             throw new ArgumentException(
-                "Contradictions and differences not explained by rounding are High, and nothing else is.", nameof(severity));
+                "Only a difference that would otherwise be High can be limited, and never a contradiction.", nameof(severityLimitedByAssumption));
+        var isHigh = isContradiction || (outcome == ArithmeticOutcome.NotExplainedByRounding && !severityLimitedByAssumption);
+        if (isHigh != (severity == Severity.High))
+            throw new ArgumentException(
+                "Contradictions and differences not explained by rounding are High, unless an assumption limits that. Nothing else is.",
+                nameof(severity));
 
-        Difference = difference;
+        SignedDifference = signedDifference;
         RoundingLimit = roundingLimit;
         Outcome = outcome;
         Severity = severity;
         IsContradiction = isContradiction;
+        SeverityLimitedByAssumption = severityLimitedByAssumption;
+        Pairs = Guard.Items(pairs ?? [], nameof(pairs));
+        AlsoShownBy = [.. Guard.Items(alsoShownBy ?? [], nameof(alsoShownBy)).Distinct().Order()];
+
+        if (!Pairs.IsEmpty && (Pairs[0].Result.SignedDifference, Pairs[0].Result.RoundingLimit, Pairs[0].Result.Outcome, Pairs[0].Result.Severity)
+            != (signedDifference, roundingLimit, outcome, severity))
+            throw new ArgumentException("The first pair decides, so it must have the same numbers.", nameof(pairs));
     }
 
-    public decimal Difference { get; }
+    /// <summary>
+    /// First route minus second: positive if the first shows more. For a group of more than two labels, the first
+    /// label of the deciding pair minus the second.
+    /// </summary>
+    public decimal SignedDifference { get; }
+
+    /// <summary>The same without the sign.</summary>
+    public decimal Difference => Math.Abs(SignedDifference);
 
     public decimal RoundingLimit { get; }
 
@@ -87,6 +115,51 @@ public sealed class ArithmeticResult : Evaluation
     public Severity Severity { get; }
 
     public bool IsContradiction { get; }
+
+    /// <summary>Would be High if the assumed extent were established. The outcome and difference show how far off it is.</summary>
+    public bool SeverityLimitedByAssumption { get; }
+
+    /// <summary>
+    /// For labels with the same extent: the pair that decides, followed by the most serious pair of every other kind
+    /// that differs. The kinds are contradictions, other established labels, and assumed extents. So a
+    /// contradiction never hides a large difference that depends on an assumption, or the other way around. Empty
+    /// for chains.
+    /// </summary>
+    public ImmutableArray<LabelPair> Pairs { get; }
+
+    /// <summary>
+    /// Labels that take no part, but show the same value for a length that does, on the same side. The finest
+    /// precision among them counts.
+    /// </summary>
+    public ImmutableArray<SourceId> AlsoShownBy { get; }
+}
+
+/// <summary>Two labels with the same extent, compared directly.</summary>
+public sealed class LabelPair
+{
+    public LabelPair(SourceId first, SourceId second, bool reliesOnAssumedExtent, ArithmeticResult result)
+    {
+        First = Guard.NotNull(first, nameof(first));
+        Second = Guard.NotNull(second, nameof(second));
+        Result = Guard.NotNull(result, nameof(result));
+        ReliesOnAssumedExtent = reliesOnAssumedExtent;
+        if (first == second)
+            throw new ArgumentException("A label cannot confirm itself.", nameof(second));
+        if (result.IsContradiction && reliesOnAssumedExtent)
+            throw new ArgumentException("A contradiction needs established extents.", nameof(reliesOnAssumedExtent));
+        if (result.SeverityLimitedByAssumption && !reliesOnAssumedExtent)
+            throw new ArgumentException("No extent is assumed, so nothing limits the severity.", nameof(reliesOnAssumedExtent));
+    }
+
+    public SourceId First { get; }
+
+    public SourceId Second { get; }
+
+    /// <summary>At least one of the two extents is only assumed.</summary>
+    public bool ReliesOnAssumedExtent { get; }
+
+    /// <summary>First minus second.</summary>
+    public ArithmeticResult Result { get; }
 }
 
 /// <summary>

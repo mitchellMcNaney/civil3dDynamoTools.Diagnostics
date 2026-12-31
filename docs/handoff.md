@@ -1,19 +1,20 @@
 # Session handoff
 
-Last updated 2026-12-31, after Milestone 1 step 3.
+Last updated 2026-12-31, after Milestone 1 step 4.
 
 ## Where things stand
 
 - **Goal:** a QA suite for subdivision plats. The first feature checks that displayed dimensions add up.
 - **Milestone 0:** accepted and cleaned up. The [regression checks in Civil 3D](milestone-0-regression.md) are open.
-- **Milestone 1:** revision 4 of the [design](milestone-1-proposal.md) is approved in principle. Steps 1 and 2 are accepted.
-  Step 3, the [exhaustive reference implementation](testing.md#exhaustive-reference-implementation), is done in the test
-  project and waits for review. **Do not start step 4 or write any production comparison logic without approval.**
-- **Step 6B**, whether all labels can be right at once, is [designed](milestone-1-consistency-design.md) but not authorized.
+- **Milestone 1:** the [design](milestone-1-proposal.md) is approved in principle. Steps 1 to 3 are accepted. Step 4, the
+  [production arithmetic](milestone-1-proposal.md#the-arithmetic-as-implemented), is done and waits for review. It works only on
+  comparisons that are supplied to it. **Do not start step 5, which chooses comparisons, without approval.**
+- **Step 6B**, whether all labels can be right at once, is [designed](milestone-1-consistency-design.md) (revision 2, approved in
+  principle) but not authorized. A search that records strictness as yes or no would miss conflicts. The design explains why.
 - **Git:** local commits only, on `milestone-0-annotation-probe`. Nothing is pushed or merged. Do neither without explicit
   approval.
-- **Baseline:** 199 existing and 992 QA Core tests pass, with three known MSB3277 warnings. One test is skipped on purpose:
-  it stands for the missing production engine. See [testing.md](testing.md).
+- **Baseline:** 199 existing and 1,241 QA Core tests pass, with three known MSB3277 warnings. One test is skipped on purpose:
+  production cannot choose comparisons yet. See [testing.md](testing.md).
 
 ## What was settled
 
@@ -27,6 +28,7 @@ Last updated 2026-12-31, after Milestone 1 step 3.
 - Comparisons that each fit rounding can be impossible together (cases 51 and 56).
 - Labels can all agree and still not fit into each other (case 59). Counting comparisons can never show it. Until step 6B exists,
   nothing may be presented as a pass.
+- A difference that relies on an assumed extent is at most a Warning, whatever its size. Its size is kept.
 - All labels can agree while a relationship that needs subtraction is wrong (case 58). That must never count as full coverage.
 
 Evidence and limits are in [architecture.md](architecture.md#what-the-live-experiments-have-shown).
@@ -44,12 +46,11 @@ Evidence and limits are in [architecture.md](architecture.md#what-the-live-exper
 
 1. The [regression checks](milestone-0-regression.md): the five `Parcel.*` nodes, development revision 4, and package
    separation.
-2. Review of step 3 and of the reference cases 59 to 66.
-3. The two [open questions](milestone-1-proposal.md#15-decisions) in the design.
+2. Review of step 4, of revision 2 of the step 6B design, and of the reference cases 67 and 68.
+3. Two points [to confirm](milestone-1-proposal.md#15-decisions) in the design.
 
 ## Next steps
 
-1. After approval, step 4: arithmetic, rounding and severity in production code, for comparisons entered by hand. Then step
-   5, checked against the reference implementation.
+1. After approval, step 5: choosing the comparisons, checked against the reference implementation for every stretch.
 2. Before Milestone 2: work out how to establish a spanning label's extent, and go through
    [what production use still requires](roadmap.md#required-before-production-use).

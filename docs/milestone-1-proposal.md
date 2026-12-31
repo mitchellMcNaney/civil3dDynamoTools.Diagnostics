@@ -1,7 +1,7 @@
 # Milestone 1 design: dimension arithmetic engine
 
-**Status: revision 4. Approved in principle. The production algorithm is not implemented.** Steps 1 and 2 are accepted. Step
-3, the exhaustive reference implementation, is done in the test project and waits for review. See
+**Status: revision 5. Approved in principle.** Steps 1 to 3 are accepted. Step 4, the arithmetic for comparisons that something
+else has chosen, is done and waits for review. **Production cannot choose comparisons or judge a line yet.** See
 [section 14](#14-steps-and-acceptance).
 
 The engine takes the displayed dimensions along one straight line, finds every meaningful comparison, does the
@@ -13,6 +13,9 @@ The expected results are in [milestone-1-reference-cases.md](milestone-1-referen
 **Changed in revision 2:** the comparison algorithm and its proof (sections 3 to 5), what completeness means (section 6),
 how findings are grouped (section 7), deterministic severity only (section 8), separate coverage and confidence
 (section 9), and an exhaustive reference implementation for testing (section 11).
+
+**Changed in revision 5:** differences that rely on an [assumed extent](#assumed-extents) are at most a Warning, assumed
+extents cannot complete the coverage (section 9), and the [arithmetic](#the-arithmetic-as-implemented) is described as built.
 
 **Changed in revision 4:**
 
@@ -34,7 +37,8 @@ also showed three things:
 
 **Checked so far:** the arithmetic of the examples, and the independence of the comparisons in cases 41, 49 and 52, by
 separate calculation. Since step 3, the *rules* (which comparisons are allowed, their arithmetic, and coverage) have been
-run on all reference cases. The *algorithm* that chooses a short list has not been run. It is proved on paper only.
+run on all reference cases, and since step 4 the production arithmetic agrees with them. The *algorithm* that chooses a short
+list has not been run. It is proved on paper only.
 
 ## 1. Structure and models
 
@@ -333,6 +337,7 @@ setting.
 | Difference is zero | None. Informational if the same extent is shown with different precision |
 | Difference below the limit | Warning: compatible with rounding |
 | Difference exactly at the limit | Warning: depends on how midpoints are rounded |
+| Difference above the limit, and it relies on an assumed extent | Warning: [see below](#assumed-extents) |
 | Difference above the limit | High: not explained by rounding to the nearest place |
 
 - **The first row is an explicit engineering requirement**, not a result of the mathematics. 60.01 against 60.02 is exactly
@@ -341,6 +346,41 @@ setting.
 - "Compatible with rounding" never means "caused by rounding".
 - A group with more than two values shows all of them. Its severity is that of its most serious pair. It is a contradiction
   if *any* pair is one, even if another pair is further off: 60.01, 60.02 and 60.5.
+
+### Assumed extents
+
+A wrong assumption explains a difference at least as well as a wrong label. So a difference that relies on an assumed extent
+is **at most a Warning, with low confidence, whatever its size**. The facts stay: 0.01 is "compatible with rounding" and 50.00
+is "not explained by rounding", each with its difference and limit. A flag says that the assumption limited the severity.
+
+- An assumed label never lowers a High between established labels, not even in the same group (case 68b).
+- Assumed labels on one side and extent are compared with each other. If they differ, a larger comparison that needs one is
+  unresolved (case 68d).
+- They never take the place of an established label on the same side, take part in mixed comparisons, complete the coverage or
+  support an adjustment.
+
+### The arithmetic as implemented
+
+`ComparisonArithmetic.Evaluate(line, routes)` in `src/CivilDynamoTools.QA.Core/Arithmetic` takes routes chosen by something
+else, and returns a `Comparison`.
+
+| Answer | When |
+| --- | --- |
+| `ArithmeticResult` | The comparison was made: signed difference, limit, outcome, severity, and the labels behind them |
+| `UnresolvedResult` | It would need a choice between different values, which are all named |
+| Exception | The rules forbid it whatever the labels show. A mistake by the calling code |
+
+- **Sign:** first route minus second, so positive means that the first shows more. In a group of more than two labels it is the
+  first label of the deciding pair minus the second, in order of source, so the input order does not matter. Swapping two
+  routes changes only the sign.
+- **Exact:** displayed values are added as decimals. Nothing is rounded, and there is no tolerance. The limit needs one decimal
+  more than the values. The supported range is far too small to round or overflow, even with two billion labels.
+- **Repeated evidence:** a chain comparison may not contain two labels for the same length on the same side. They would cancel in
+  the difference, but both would raise the limit. The caller compares the rest without them.
+- **Finest precision:** if other labels on the same side show an equal value, the finest precision counts, whichever was supplied.
+  The others are listed in `AlsoShownBy`.
+- **Groups:** the pair that decides comes first in `Pairs`, followed by the most serious pair of every other kind:
+  contradiction, other established labels, assumed. So one never hides another.
 
 ### Equal values with different precision
 
@@ -421,7 +461,7 @@ decides that, together with the protection rules.
 
 | Field | Values |
 | --- | --- |
-| Evaluation coverage | **Full:** every annotation was usable, every dimension was compared, nothing is unresolved, every stretch is dimensioned, and no relationship is left that needs subtraction. **Partial** otherwise. **None** if nothing was compared |
+| Evaluation coverage | **Full:** every annotation was usable, every dimension was compared, nothing is unresolved, every stretch is dimensioned, no relationship is left that needs subtraction, and all of this holds without the assumed extents. **Partial** otherwise. **None** if nothing was compared |
 | Relationships | Established, or includes assumed |
 | Differences | Found, none found, or not tested |
 | Agrees without reservation | Yes only if coverage is full, all relationships are established, no differences were found, no points are suspiciously close, **and all labels can be right at once** (step 6B) |
@@ -434,6 +474,10 @@ agrees with its counterpart. But 0–2 plus 1–3 minus 1–2 is 185.01, and 0�
 would pass. The test is exact: the number of independent closed loops (labels − points used + connected groups) must equal
 the number of independent comparisons.
 
+**An assumed extent cannot complete the coverage.** In case 31 the lots are compared only with an assumed overall, so coverage is
+partial. In case 57 the established labels are complete on their own, so an extra assumed label does no harm. It still
+prevents "agrees without reservation".
+
 **Not evaluated**
 
 | Situation | Reported as |
@@ -442,10 +486,11 @@ the number of independent comparisons.
 | Parts overlap, or do not meet | The dimensions involved |
 | The relationship needs subtraction | Unsupported, with the dimensions involved |
 | A mixed comparison would need an assumed extent | The dimensions involved |
+| Something is checked only by relying on an assumed extent | The assumed dimensions |
 | Conflicting records for one source | The source |
 | Unknown extent | Unused, with its reason |
 | Only a (P) value | Unused. A coverage limitation, unless a measured value has the same extent |
-| Different units | Not compared, never converted. Coverage is never full on such a line |
+| Different units | Each unit is compared with itself, never converted or combined. Coverage is never full on such a line (case 67) |
 | Resource limit reached | Partial coverage, naming the limit |
 
 ## 10. Identity and order
@@ -556,9 +601,9 @@ precision, only the smallest and the largest value matter:
 - For two precisions, the largest difference is between the smallest value of one and the largest of the other. If that
   pair is within the limit, all are.
 
-With at most 9 precisions there are at most 45 combinations, whatever the number of labels. One pass finds the values, and
-every label stays listed as evidence. This gives the same severity and an equally serious pair. It is a plan for step 5, to
-be tested against the reference implementation, which does compare every pair.
+With 9 precisions, each established or assumed, there are at most 18 classes, whatever the number of labels. One pass finds the
+values, and every label stays listed as evidence. **Implemented in step 4.** It gives the same result as comparing every pair
+in [all small groups tested](testing.md#production-arithmetic).
 
 ## 13. Other counterexamples considered
 
@@ -579,8 +624,8 @@ be tested against the reference implementation, which does compare every pair.
 | --- | --- | --- | --- |
 | 1 | Projects, models, input checks | Bad input is rejected with a reason. No Autodesk reference. No way from `double` to a displayed value | Accepted |
 | 2 | All reference cases as data | The user has reviewed them. Not reported as passing | Accepted |
-| 3 | Exhaustive reference implementation, in the test project | It agrees with the hand-calculated cases. **The user has reviewed it before the engine is written** | For review |
-| 4 | Arithmetic, rounding, severity | Section 8 results for comparisons entered by hand | Not authorized |
+| 3 | Exhaustive reference implementation, in the test project | It agrees with the hand-calculated cases. **The user has reviewed it before the engine is written** | Accepted |
+| 4 | Arithmetic, rounding, severity | Section 8 results for comparisons entered by hand | For review |
 | 5 | Comparison finder: same extent, one side, two sides, mixed, unresolved | Each part passes "nothing false" and "nothing lost" on all generated lines before the next begins | Not authorized |
 | 6 | Coverage, confidence, issues, order | All reference cases pass, except for consistency | Not authorized |
 | 6B | [Whether all labels can be right at once](milestone-1-consistency-design.md) | Its own acceptance list. Only now can a line pass | Design only |
@@ -599,14 +644,17 @@ be tested against the reference implementation, which does compare every pair.
 | 3 | Different values on one side and extent block larger comparisons, at any precision. Other comparisons continue | 16, 20, 55b |
 | 3a | Equal values with different precision count once, with the finest precision ([limits](#equal-values-with-different-precision)) | 55a |
 | 3b | An assumed label never disputes, replaces or blocks an established one. They are compared with low confidence, and the line cannot pass | 57, 61 |
+| 3c | A difference that relies on an assumed extent is at most a Warning, whatever its size. Its size, limit and outcome are kept | 61b, 68 |
+| 3d | Assumed extents do not establish full coverage | 31, 46 |
+| 3e | Several assumed labels on one side and extent are compared with each other. A group is a contradiction if any pair is one. Units are compared separately, and such a line never has full coverage | 67, 68 |
 | 4 | Relationships that need subtraction are deferred, reported as unsupported and never as passing | 53, 58 |
 | 5 | The contradiction rule comes before the midpoint rule | 21a |
-| 6 | Step 6B will check whether all labels of a line can be right at once. Designed now, implemented later | 51, 56, 59, 62, 63 |
+| 6 | Step 6B will check whether all labels of a line can be right at once. Designed now, implemented later. `LineAssessment` will then require its answer, and only "possible" allows a pass | 51, 56, 59, 62, 63 |
 | 7 | Statistical severity stays deferred | 38, 39 |
 
-**Open questions**
+**To confirm**
 
-| # | Question | Recommendation | Tradeoff |
-| --- | --- | --- | --- |
-| 1 | A difference that rounding cannot explain, but that relies on an **assumed** extent, is now High with low confidence (case 61b). Should it be a Warning? | Yes. A wrong assumption explains it at least as well as a wrong label | A real error may look less serious until the extent is established. The result model must change slightly in step 4 |
-| 2 | May `LineAssessment` get a required answer to "can all labels be right at once?" in step 6B? | Yes. Without it, the model allows cases 59a to 59d and 63b to pass | A small change to an accepted model that nothing uses yet |
+- **Meaning of 3d.** The decision is read as: coverage is full only if it would also be full without the assumed labels. That
+  changes cases 31 and 46 to partial, but not 57 and 61b.
+- **Groups with assumed labels.** Step 1 of [section 4](#4-revised-algorithm) compares an assumed label separately. The arithmetic
+  can also take established and assumed labels as one group, without losing anything. That would be simpler for step 5.

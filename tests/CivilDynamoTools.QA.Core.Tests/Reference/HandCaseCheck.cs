@@ -105,7 +105,8 @@ internal static class HandCaseCheck
 
         var kind = Kind(listed);
         var side = listed.Left[0].Side;
-        var inside = analysis.Evaluated.Where(p => p.IsInside(listed.Start, listed.End)).ToList();
+        var inside = analysis.Evaluated
+            .Where(p => p.IsInside(listed.Start, listed.End) && p.Left[0].Unit == listed.Left[0].Unit).ToList();
         // A side is always checked against itself, even if the result also follows from the other side.
         if (kind == 1) inside = [.. inside.Where(p => p.Labels.All(l => l.Side == side))];
 
@@ -134,24 +135,32 @@ internal static class HandCaseCheck
 
     // Conversion to the result models
 
-    public static Comparison ToComparison(DimensionedLine line, PairOfRoutes pair)
+    public static Route[] ToRoutes(DimensionedLine line, PairOfRoutes pair)
     {
         Route RouteOf(IEnumerable<Label> labels) => Route.Create(line, line.Points[pair.Start].Id,
             labels.Select(l => line.Dimensions.Single(d => d.Source == l.Source)));
+        return [RouteOf(pair.Left), RouteOf(pair.Right)];
+    }
 
-        return Comparison.Create([RouteOf(pair.Left), RouteOf(pair.Right)], pair.Arithmetic is { } a
-            ? new ArithmeticResult(a.Difference, a.Limit, a.Outcome, a.Severity, a.Contradiction)
+    public static Comparison ToComparison(DimensionedLine line, PairOfRoutes pair)
+    {
+        return Comparison.Create(ToRoutes(line, pair), pair.Arithmetic is { } a
+            ? new ArithmeticResult(a.LeftTotal - a.RightTotal, a.Limit, a.Outcome, a.Severity, a.Contradiction, IsLimited(a.Outcome, a.Severity))
             : new UnresolvedResult(pair.Disputed.Select(l => l.Source)));
     }
 
     private static Comparison Expected(DimensionedLine line, ExpectedComparison x) =>
         Comparison.Create(RoutesOf(line, x.Start, x.End, x.Routes),
-            new ArithmeticResult(x.Difference, x.Limit, x.Outcome, x.Severity, x.Contradiction));
+            new ArithmeticResult(x.Difference, x.Limit, x.Outcome, x.Severity, x.Contradiction, IsLimited(x.Outcome, x.Severity)));
+
+    /// <summary>The model wants this combination to be stated, so that it cannot be a mistake.</summary>
+    public static bool IsLimited(ArithmeticOutcome outcome, Severity severity) =>
+        outcome == ArithmeticOutcome.NotExplainedByRounding && severity == Severity.Warning;
 
     private static Comparison Expected(DimensionedLine line, ExpectedUnresolved x) =>
         Comparison.Create(RoutesOf(line, x.Start, x.End, x.Routes), new UnresolvedResult(Sources(x.Disputed)));
 
-    private static IEnumerable<Route> RoutesOf(DimensionedLine line, int start, int end, string[] routes)
+    public static IEnumerable<Route> RoutesOf(DimensionedLine line, int start, int end, string[] routes)
     {
         // Case 34 is drawn from the other end, so its routes are read backwards.
         var backwards = line.PositionOf(CaseLabel.PointOf(start)) > line.PositionOf(CaseLabel.PointOf(end));

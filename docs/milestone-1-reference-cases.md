@@ -1,15 +1,20 @@
 # Milestone 1 reference cases
 
-**Status: for review. These describe future behavior: nothing produces these results yet.** Expected results for the
-[arithmetic engine](milestone-1-proposal.md), worked out by hand from the values shown. All data is synthetic.
+**Expected results** for the [arithmetic engine](milestone-1-proposal.md), worked out by hand from the values shown. All
+data is synthetic.
 
-**What checks them today:** the [exhaustive reference implementation](testing.md) in the test project. The
-production engine does not exist. Results marked **step 6B** are expected later, and nothing produces them yet.
+**What produces them today**
+
+- The [exhaustive reference implementation](testing.md), in the test project: everything except step 6B.
+- The production arithmetic (step 4): totals, limits, severity and confidence of each comparison, **if the comparison is
+  given to it**. Nothing in production chooses comparisons or judges a line yet.
+- Results marked **step 6B** are expected later. Nothing produces them.
 
 **Changed since the first version:** the results of 31, 38 and 40. Case 21 is split into six, and 40 into two. Cases 41 to
-58 came with the first review, and 59 to 66 with the second. Case numbers are otherwise the same.
+58 came with the first review, 59 to 66 with the second, and 67 and 68 with step 4. Case numbers are otherwise the same.
 
-**Case 61b waits for a decision.** See the [open questions](milestone-1-proposal.md#15-decisions).
+**Changed by decision, not to match a program (step 4):** 61b is a Warning instead of High, and the coverage of 31 and 46 is
+partial instead of full. See [the decisions](milestone-1-proposal.md#15-decisions).
 
 ## How to read them
 
@@ -93,7 +98,7 @@ every comparison. How it is checked is in [testing.md](testing.md#reference-case
 | 28 | Base, lot 2's extent unknown | Not evaluated. That label is listed as unused | None | n/a | Its number would fit, which proves nothing |
 | 29 | Base without the overall | Nothing to compare | None | n/a | Unchecked is not correct |
 | 30 | Base. A 0–2 110.01. B 1–4 175.01, 0–4 225.01 | Not evaluated: 0–2 and 1–4 overlap on 1–2 | None | n/a | Parts must cover each stretch once |
-| 31 | Case 3, with the overall's extent **assumed** | 225.02 and 225.01: 0.01 / 0.025. Warning. Not adjustable | Full, relationships include assumed | Low | Evaluated, but not verified |
+| 31 | Case 3, with the overall's extent **assumed** | 225.02 and 225.01: 0.01 / 0.025. Warning. Not adjustable | Partial: the lots are checked only against an assumption | Low | Evaluated, but not verified. Compare 68a |
 
 ## Geometry and order
 
@@ -134,7 +139,7 @@ stations at their running totals.
 | 45b | Single. A 60.01. Unknown side 60.01 | Agrees. Not called a duplicate or an opposite side | Full | Normal | An individual comparison needs no side |
 | 45c | Base, lot 2's side unknown and lot 3's extent assumed | Not evaluated: a mixed chain cannot use an assumed extent | None | n/a | The two restrictions combine |
 | 45d | Base, the overall's side unknown | 225.01 = 225.01, not mixed. Not adjustable: unknown side | Full | Normal | One dimension against a complete side |
-| 46 | Base, the overall's extent **assumed** | 225.01 = 225.01. Not adjustable. **Does not agree without reservation** | Full, relationships include assumed | Low | A numerical match does not prove the relationship |
+| 46 | Base, the overall's extent **assumed** | 225.01 = 225.01. Not adjustable. **Does not agree without reservation** | Partial, as 31 | Low | A numerical match does not prove the relationship |
 | 47a | Single. A 100.00, with the same source supplied twice | Used once and noted. Nothing to compare | None | n/a | A label cannot confirm itself |
 | 47b | Base, lot 2's source supplied twice | Used once and noted. 225.01 = 225.01 | Full | Normal | Counting it twice would give 285.02 |
 | 47c | Base, lot 2's source supplied as 60.01 and as 60.10 | Input error: both rejected. Not evaluated: 1–2 missing | None | n/a | One label cannot display two values |
@@ -166,7 +171,7 @@ In 59 to 63b, "impossible" and "midpoint dependent" are **step 6B** results. The
 | 60b | Stations 0, 0.3, 60.3. A and B both show 0–2 60, 1–2 60 | Both agree. Step 6B: possible. **Passes** | Full | Normal | The same at low precision, without close points |
 | 60c | Stations 0, 49.998, 49.9985, 100.0045. A and B both show 0–1 50.00, 2–3 50.01, 0–3 100.00 | All three agree. Step 6B: possible. Note: P1 and P2 are close | Full, with a reservation | Normal | The parts add up to more than the whole, but only by what rounding allows. Compare 59c |
 | 61a | Base, P0 to P3. A 0–3 185.01, B 0–3 185.01. A 1–2 190.00, **assumed** | 0–3 agrees. A 1–2 has nothing to compare with. Step 6B: possible. With the assumed label: impossible, low confidence | Partial | Normal | The established labels keep their own answer |
-| 61b | Base, plus B 0–2 110.51, **assumed** | 0–2: 110.01 and 110.51: 0.50 / 0.015. High, low confidence. Not adjustable. 0–4: 225.01 = 225.01. Step 6B: possible. With the assumed label: impossible, low confidence | Full, relationships include assumed | Low and normal | **Waits for a decision:** should this be a Warning? |
+| 61b | Base, plus B 0–2 110.51, **assumed** | 0–2: 110.01 and 110.51: 0.50 / 0.015. Warning, low confidence, **not explained by rounding**. Not adjustable. 0–4: 225.01 = 225.01. Step 6B: possible. With the assumed label: impossible, low confidence | Full, relationships include assumed | Low and normal | The established labels cover everything and agree. The difference exists only if the assumption is right |
 | 62 | Stations 0, 10, 20, 30, 40, 60, 80, 95. All on side A. Group 1: lots 10.01 10.03 10.00, 0–2 20.0, 0–3 29.96. Group 2: 4–5 20.02, 5–6 20.02, 6–7 15.00, 4–6 40.0, 4–7 54.96 | 0–2: 20.04 and 20.0. 0–3 (or equivalent): 30.00 and 29.96. 4–6: 40.04 and 40.0. 4–7 (or equivalent): 55.00 and 54.96. Each 0.04 / 0.06. Warning. Two issues. Step 6B: **two conflicts**, 30.04 against 29.96 and 55.04 against 54.96, each 0.08 / 0.02 | Partial: 3–4 is not dimensioned | Normal | Finding one impossible group must not hide the other |
 | 63a | Stations 0, 10.005, 20.03, 30.035. All on side A: lots 10.00 10.02 10.00, 0–2 20.03, 0–3 30.04 | 0–2: 20.02 and 20.03. 0–3 (or equivalent): 30.03 and 30.04. Each 0.01 / 0.015. Warning. Step 6B: **midpoint dependent**, 30.04 against 30.02: 0.02 / 0.02 | Full | Normal | Every label is right if midpoints round to even. If they always round up, or always down, it is impossible |
 | 63b | Stations 0, 10, 70. A and B both show 0–2 60.00, 1–2 60.01 | Both agree. Step 6B: **impossible**, 60.01 against 60.00: 0.01 / 0.01 | Full, but no pass | Normal | Both would have to be exactly 60.005, but the whole must be longer. No midpoint rule helps |
@@ -174,6 +179,24 @@ In 59 to 63b, "impossible" and "midpoint dependent" are **step 6B** results. The
 | 64b | 64a with 0–3 = 30.04 | 0–2: 20.04 and 20.0. 0–3 (or equivalent): 30.00 and 30.04. Each 0.04 / 0.06. Warning. **Just as valid:** 0–3 as 30.04 = 30.04. Step 6B: possible | Full | Normal | Almost the same labels, but possible. The difference in 0–2 shows in either list |
 | 65 | Single. A 60.01, 60.01 and 60.0. B 60.01 and 60.02 | One High finding that lists all five. The deciding pair is 60.01 and 60.02: 0.01 / 0.01 | Full | Normal | 60.0 and 60.02 are further apart, but are only a Warning |
 | 66 | Case 6, with the source of subtotal 0–2 supplied three times | Used once and noted. Otherwise identical to case 6 | Full | Normal | Repeated evidence adds no comparison, no coverage and no confidence |
+
+## Units and assumed extents
+
+In 67, stations are in feet and m marks a label in meters. 50 ft is 15.24 m, 60.006 ft is 18.2898 m, and 110.006 ft is
+33.5298 m. A line with two units never has full coverage.
+
+| # | Input | Expected | Coverage | Conf. | Why |
+| --- | --- | --- | --- | --- | --- |
+| 67a | Base, P0 to P2. A 0–1 50.00, A 1–2 60.01, B 0–2 110.01. The same in meters: 15.24, 18.29 and 33.53 | 110.01 = 110.01. 33.53 m = 33.53 m. Limits 0.015 | Partial: two units | Normal | Nobody checked that 110.01 ft and 33.53 m are the same length |
+| 67b | 67a with B 0–2 33.63 m | Feet agree. 33.53 m and 33.63 m: 0.10 / 0.015. High | Partial: two units | Normal | The agreement in feet must not hide the error in meters |
+| 67c | Single. A 100.00, B 100.00 m | Nothing is compared | None | | Equal numbers are not an agreement: 100.00 m is 328.08 ft |
+| 67d | Single. A 60.01, B 60.02, A 18.29 m | 60.01 and 60.02: 0.01 / 0.01. High. The label in meters has nothing to compare with | Partial: two units | Normal | It neither joins nor weakens the contradiction |
+| 67e | Base, P0 to P2. A 0–1 50.00, A 1–2 18.29 m, B 0–2 110.01 | Nothing is compared | None | | Converting would give 60.01 ft, but nothing is converted silently |
+| 67f | 67a without A 0–1 and B 0–2 in meters | 110.01 = 110.01. A 1–2 18.29 m has nothing to compare with | Partial: two units | Normal | Different numbers in different units are not a dispute |
+| 68a | Base, overall 275.01 with an **assumed** extent | 225.01 and 275.01: 50.00 / 0.025. Warning, low confidence, **not explained by rounding**. Not adjustable | Partial, as 31 | Low | The same severity as 31, where the difference is 0.01 and rounding can explain it. Both facts stay visible |
+| 68b | Single. A 60.01, B 60.02, and A 110.01 with an **assumed** extent | 60.01 and 60.02: High, normal confidence. 60.01 and 110.01: 50.00 / 0.01, and 60.02 and 110.01: 49.99 / 0.01. Both Warning, low confidence, not explained by rounding | Full, relationships include assumed | Normal and low | An assumed label never weakens a contradiction between established ones |
+| 68c | Base, P0 to P2. A 0–1 50.00, B 0–2 110.01, and two labels A 1–2 60.01, both **assumed** | 60.01 = 60.01. 110.01 = 110.01, counting 60.01 once. Both with low confidence | Partial, as 31 | Low | Two assumptions that agree are still assumptions |
+| 68d | 68c with the second one 60.10 | 60.01 and 60.10: 0.09 / 0.01. Warning, low confidence, not explained by rounding. 0–2: **unresolved** | Partial | Low | 60.01 would fit. Choosing it for that reason is not allowed. No contradiction, because neither extent is established |
 
 **Generated stress version of 65:** the test data can also produce a group of any size, such as 10,000 labels. It is not
 hand-worked, and is used only to check that no label is lost.

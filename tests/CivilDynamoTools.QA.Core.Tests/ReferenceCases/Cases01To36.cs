@@ -450,8 +450,9 @@ internal static partial class Cases
                     Confidence = RelationshipConfidence.Low, Blockers = AdjustmentBlockers.AssumedExtent,
                 },
             ],
-            Coverage = Full, Differences = Found, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
-            Why = "Evaluated, but not verified.",
+            Limitations = [new(AssumedExtent, "B0-4")],
+            Coverage = Partial, Differences = Found, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
+            Why = "Evaluated, but not verified. The lots are checked only against an assumption.",
         },
     ];
 

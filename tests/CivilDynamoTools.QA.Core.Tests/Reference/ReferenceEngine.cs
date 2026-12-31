@@ -257,7 +257,8 @@ internal partial class ReferenceEngine
         var sameExtent = left.Length == 1 && right.Length == 1;
         var contradiction = sameExtent && difference > 0 && IsContradiction(left[0], right[0]);
         var outcome = OutcomeOf(difference, limit);
-        var severity = contradiction || outcome == ArithmeticOutcome.NotExplainedByRounding ? Severity.High
+        var severity = contradiction ? Severity.High
+            : outcome == ArithmeticOutcome.NotExplainedByRounding && MayBeHigh(left.Concat(right)) ? Severity.High
             : difference > 0 ? Severity.Warning
             : sameExtent && left[0].Places != right[0].Places ? Severity.Informational
             : Severity.None;
@@ -268,6 +269,12 @@ internal partial class ReferenceEngine
 
     protected virtual bool IsContradiction(Label one, Label other) =>
         one.Established && other.Established && one.Places == other.Places;
+
+    /// <summary>
+    /// If an extent is only assumed, a wrong assumption explains the difference at least as well as a wrong label.
+    /// The outcome still says that rounding does not explain it.
+    /// </summary>
+    protected virtual bool MayBeHigh(IEnumerable<Label> labels) => labels.All(l => l.Established);
 
     protected virtual ArithmeticOutcome OutcomeOf(decimal difference, decimal limit) =>
         difference == 0 ? ArithmeticOutcome.Agrees

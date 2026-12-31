@@ -7,11 +7,11 @@ read from an isolated in-memory copy of the saved drawing without changing the a
 synthetic drawing. Unsafe experimental code is removed, and the rest is in a separate development-only package. The
 [regression checks in Civil 3D](milestone-0-regression.md) are still open. Nothing is merged or pushed until they pass.
 
-**Milestone 1: steps 1 and 2 accepted, step 3 done and waiting for review.** Step 3 is an exhaustive reference
-implementation, in the test project only. The comparison algorithm in the [design](milestone-1-proposal.md) is a proposal and is not implemented.
-[Step 6B](milestone-1-consistency-design.md), whether all labels can be right at once, is designed only.
+**Milestone 1: steps 1 to 3 accepted, step 4 done and waiting for review.** Production can do the arithmetic of a comparison
+that is given to it. It cannot choose comparisons or judge a line. That part of the [design](milestone-1-proposal.md) is
+a proposal. [Step 6B](milestone-1-consistency-design.md), whether all labels can be right at once, is designed only.
 
-Baseline: 199 existing tests, 626 QA Core tests with one skipped on purpose, and three known MSB3277 warnings. What the
+Baseline: 199 existing tests, 1,242 QA Core tests with one skipped on purpose, and three known MSB3277 warnings. What the
 tests do and do not show is in [testing.md](testing.md). The code that talks to Civil 3D has no automated tests; only live
 experiments check it.
 
