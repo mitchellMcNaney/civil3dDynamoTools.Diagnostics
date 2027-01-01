@@ -1,7 +1,7 @@
 # Milestone 1 design: dimension arithmetic engine
 
 **Status: revision 6. Approved in principle.** Steps 1 to 5 are accepted. Production finds the
-comparisons on a line and has them evaluated. **It cannot judge a line yet:** that needs steps 6 and 6B. See
+comparisons on a line and has them evaluated. **It judges a line, but cannot pass one yet:** that needs step 6B. See
 [section 14](#14-steps-and-acceptance).
 
 The engine takes the displayed dimensions along one straight line, finds every meaningful comparison, does the
@@ -62,14 +62,14 @@ Existing projects do not change. Test packages come from the local cache. All mo
 | `Dimension` | Source, measured value, (P) value as context, extent, anchor, side (A, B or unknown), and whether "measured" was marked or inferred |
 | `DimensionedLine` | Ordered points, dimensions, annotations that could not be used, and repeated or conflicting source records |
 | `Comparison` | Two or more routes with the same ends, and either the arithmetic or the reason it is unresolved |
-| `LineAssessment` | Coverage, relationships, differences, and what limits them. It alone decides "agrees without reservation" |
+| `LineAssessment` | Coverage, relationships, differences, what limits them, and the reservations. It alone decides "agrees without reservation", and never does so before step 6B |
 
-Issues and suggested review locations (section 7) get their models in step 6, when something produces them.
+`LineReview` holds the assessment with the issues and suggested review locations (section 7), what is unresolved, and what agrees.
 
 Three things are never mixed up:
 
 - **Connected:** two dimensions refer to the same point identity.
-- **Suspiciously close:** two points are within 0.05 ft (configurable). This only adds a note. It never merges points,
+- **Suspiciously close:** two points are within 0.05 ft ([configurable](milestone-1-step-6-design.md#settings)). This only adds a note. It never merges points,
   removes short segments or affects arithmetic.
 - **Equal:** two displayed totals are exactly the same.
 
@@ -543,7 +543,7 @@ prevents "agrees without reservation".
 
 | Situation | Reported as |
 | --- | --- |
-| Part of a whole has no dimension | The missing stretch |
+| Part of a whole has no dimension | The missing stretch, and the whole |
 | Parts overlap, or do not meet | The dimensions involved |
 | The relationship needs subtraction | Unsupported, with the dimensions involved |
 | A mixed comparison would need an assumed extent | The dimensions involved |
@@ -693,7 +693,7 @@ in [all small groups tested](testing.md#production-arithmetic).
 | 3 | Exhaustive reference implementation, in the test project | It agrees with the hand-calculated cases. **The user has reviewed it before the engine is written** | Accepted |
 | 4 | Arithmetic, rounding, severity | Section 8 results for comparisons entered by hand | Accepted |
 | 5 | Comparison finder: same extent, one side, two sides, mixed, unresolved | It passes "nothing false" and "nothing lost" on all generated lines, and finds what the hand-calculated cases list | Accepted |
-| 6 | [Coverage, confidence, issues, order](milestone-1-step-6-design.md) | All reference cases pass, except for consistency | Design approved |
+| 6 | [Coverage, confidence, issues, order](milestone-1-step-6-design.md) | All reference cases pass, except for consistency | Accepted |
 | 6B | [Whether all labels can be right at once](milestone-1-consistency-design.md) | Its own acceptance list. Only now can a line pass | Design only |
 | 7 | Remaining deliberate faults, stress cases | Each fault is caught. Times are reported | Not authorized |
 
@@ -724,3 +724,5 @@ in [all small groups tested](testing.md#production-arithmetic).
 | 10 | Issues have two layers. If the searches complete, assumed labels never change an established issue or its suggested review locations. Issues that depend on an assumption may refer to related established ones | 69, 71 |
 | 11 | An established rounding Warning may still suppress a location. No recommendation depends on a tolerance. [Looked at again with step 6B](milestone-1-consistency-design.md#to-decide-with-step-6b-rounding-next-to-a-high-finding) | |
 | 12 | The measured counterpart of a (P) label must have an established extent to satisfy the coverage | 72 |
+| 13 | Unresolved and mixed comparisons that follow from others may be left out of the reasons, if everything the drafter can act on [is still named](milestone-1-step-6-design.md#why-production-names-fewer-comparisons) | |
+| 14 | The distance for close points is a [setting](milestone-1-step-6-design.md#settings) in the unit of the stations, 0.05 by default | |

@@ -1,6 +1,7 @@
 # Milestone 1 step 6: from comparisons to a result for the line
 
-**Status: approved on 2026-12-31**, with [these decisions](#decisions). Step 6B is not part of this.
+**Status: approved and implemented on 2026-12-31**, with [these decisions](#decisions), and accepted after review. Step 6B is not
+part of this. What differs from the design as approved is [listed below](#differences-from-the-approved-design).
 
 ## What it adds
 
@@ -23,18 +24,20 @@ New code goes into `Assessment/` (coverage, grouping, locations, order) and `Res
 ## Coverage
 
 The rules are those of [section 9](milestone-1-proposal.md#9-coverage-and-confidence). Decision 3d says that coverage is full only if it
-would also be full without the assumed labels. The proposal is to do literally that: if a line has assumed labels and looks full,
-**search it again without them**, and apply the same rules. That needs no change to step 5.
+would also be full without the assumed labels. So it asks three questions about the established labels and comparisons alone: is every label
+still compared, is every stretch still covered, and is every relationship between them still checked?
 
 | Reason | Read from |
 | --- | --- |
 | Unusable annotation, conflicting records, unknown extent, only a (P) value, different units, stretch without a label | The line |
+| A stretch that a label spans, while no label within it covers it | Labels that were not compared. The reason names the labels that span it. If it names none, nothing covers the stretch at all |
 | Nothing to compare with, needs subtraction, mixed with an assumed extent, resource limit | The finder, already there |
 | Unresolved | The listed comparisons |
 | Parts that overlap or do not meet | Labels that were not compared. One reason for each run of overlapping labels, not for each pair, because there can be very many pairs |
-| Assumed extent | The second search. Names the assumed labels |
+| Assumed extent | The three questions above. Names the assumed labels |
 
-An incomplete search is never full, and names the limit.
+An incomplete search is never full, and names the limit. It gives no reasons why labels do not fit, because they may be left over only
+because the search stopped.
 
 ## Confidence of the line
 
@@ -94,9 +97,20 @@ Review locations use established comparisons only.
 
 Unchanged from section 7 except for the layers: only for issues with a High finding, names only, never a value. A label is suggested if
 it is in every comparison of the issue, one and the same correction makes all of them agree, and it is in no established comparison that
-agrees. In a group on one extent, that means that all other labels show the same value.
+agrees. In a group on one extent, that means that all other labels show the same value. A label that would have to become negative is never
+suggested.
 
 **No locations if the search was stopped by a limit**, because an agreement that rules a label out may be missing.
+
+## Settings
+
+`Review(line, settings)` takes `ReviewSettings`, which holds one value: `ClosePointDistance`, 0.05 unless the caller chooses another. Two
+neighboring points at most that far apart are reported. It must be finite and not negative. With 0, only points at the same station count.
+
+- **It is in the unit of the stations,** and is compared with nothing but stations. The unit of the labels has no effect, and nothing is
+  converted. 0.05 is meant as feet. Whoever supplies stations in another unit has to supply the distance as well.
+- Points *exactly* that far apart count as close. Stations are binary numbers, so for a distance such as 0.05 the last bit can decide.
+- It changes only the note and its reservation.
 
 ## Identity and order
 
@@ -105,16 +119,19 @@ As in [section 10](milestone-1-proposal.md#10-identity-and-order):
 - **Comparison:** line, kind (same extent, or chain), start, end, and the sources of each route. No values and no severity. Whether it is a
   contradiction depends on values, so that is not a kind.
 - **Issue:** the identity of its first comparison, with the basis. First means smallest stretch, then start, end, kind and source, never
-  severity.
+  severity. Stretches are compared by the number of points they pass, because lengths can be equal except for their last bit.
 - **Limits:** identity is only as stable as the point and source identities supplied. Adding or removing a label can change which route
   is listed, and with it the identity. So can a changed value, if it creates or ends a dispute. An issue also gets another identity if a
   smaller stretch in it starts to fail or stops failing.
-- **Order of issues:** severity, line, start, end, kind, first source. The basis only breaks ties. Text by character code.
+- **Order of issues:** severity, line, start, end, kind, first source. The basis breaks ties, and after that the order of the finder, which is
+  always the same for the same line. Start and end are places along the line, read from the end with the lower identity. Text by character
+  code. To combine lines, put them in order of identity and sort by severity only.
 
 ## Acceptance
 
 1. Every hand-worked case matches on coverage, reasons, issues and locations, including both lists of case 69.
-2. Coverage, and the labels and stretches named in the reasons, equal the reference on every generated line.
+2. Coverage, and the labels and stretches named in the reasons, equal the reference on every generated line. Of the
+   unresolved and mixed comparisons, [enough are named](#why-production-names-fewer-comparisons).
 3. Every comparison of the finder is in the review exactly once.
 4. Two issues of the same basis never share a label, and every issue is connected.
 5. Removing all assumed labels leaves the established issues, their locations, identities and order exactly as they were.
@@ -125,8 +142,43 @@ As in [section 10](milestone-1-proposal.md#10-identity-and-order):
    nor that of an issue whose first comparison is still the same.
 9. Deliberate mistakes for each rule are caught.
 
-Today the reference checks a location only for cases with one issue. Cases 69 and 70 have two, so **their suggested locations are not
-checked by any program yet.** Step 6 has to close that.
+What the tests show is in [testing.md](testing.md#judging-a-line).
+
+## Differences from the approved design
+
+| Approved | Implemented | Why |
+| --- | --- | --- |
+| Search the line again without its assumed labels | Count the established comparisons of the one search separately | The same answer, exactly and faster. The finder lists the same established comparisons either way. A test still does it literally: remove the labels and review again |
+| "Stretch without a label" | Two cases: no label at all, or labels that span it without a part there | The single wording was wrong if a longer label covers the stretch (case 27) |
+| Nothing about negative lengths | No suggestion if the label would have to become negative | No such correction exists |
+| The reference stays as it is | It no longer says "do not fit together", or names a missing part, for a label in an unresolved comparison | Such a label does fit. [Example](#the-correction-of-the-reference). No hand-worked result changed |
+
+The first three are approved. The last was explained in the review, with the two sections below.
+
+### The correction of the reference
+
+A 0–1 50.00, 1–3 135.00, 0–2 110.00, 2–3 75.00 and 75.05. The lots 0–1 and 1–3 add up to the same stretch as 0–2 and 2–3. Only the choice
+between 75.00 and 75.05 is open, so the one reason is *unresolved*. The reference looked only at evaluated comparisons. So it also said
+that 0–2 and 1–3 do not fit together, and that 0–2 lacks a part at 1–2. Both are wrong, and would send the drafter to a place where nothing
+is missing. Its own list of labels that are not compared was already right.
+
+### Why production names fewer comparisons
+
+The reference names **every** unresolved comparison, and every mixed one that an assumed extent prevents. Production leaves out those that
+follow from others. This never costs the drafter anything to act on:
+
+- Every disputed label is in a reason or in a listed contradiction. Every assumed label is in a reason or in a listed comparison, which is
+  marked as relying on an assumption.
+- Establishing the extents that are named settles every mixed comparison. Settling the disputes that are named leaves nothing unresolved.
+
+| Example | Reference | Production |
+| --- | --- | --- |
+| A 0–1 50.00. Side B and an unknown side both show 1–2 60.00, **assumed**. Unknown side 0–2 110.00 | Two mixed comparisons, one for each assumed label | One of them. The two assumed labels are listed as agreeing. Establishing either gives full coverage |
+| A 0–1 50.00, 1–2 60.00, 0–2 110.03 and 110.05. Unknown side 1–2 60.01 | Unresolved because of 0–2, and also because of both 1–2 and 0–2 | Unresolved because of 0–2. The two values for 1–2 are an issue of their own |
+
+- **It does not say** that another label would do as well as the one named.
+- **Reasons describe the line as it is.** After a correction, an assumed extent can become a reason although it was none before. Its label
+  was already in a listed comparison. The reference does the same.
 
 ## Gaps found while planning
 
@@ -152,15 +204,17 @@ checked by any program yet.** Step 6 has to close that.
 3. The measured counterpart of a (P) label must have an **established** extent to satisfy the coverage.
 4. Cases 71 to 73 are approved, including the equivalent comparison in case 71.
 5. The rest of the design is approved as written here.
+6. The distance for close points can be set, with 0.05 as the default. There is no settings framework, and no input in Dynamo yet.
+7. Production may leave out unresolved and mixed comparisons that follow from others, if everything the drafter can act on is still named.
 
 ## Risks
 
 - A reservation on every line may be ignored as noise. How it is shown is decided with the node in Milestone 2.
 - More issues on lines with assumed labels.
 - The reference and production have the same author, so a misunderstood rule can be in both. Only the hand-worked cases protect against that.
-- The second search can double the time on lines with assumed labels.
+- Judging adds time to finding. [Measured](testing.md#time).
 
-## Evidence so far
+## Evidence before the implementation
 
 A throwaway experiment (2026-12-31, not in the repository) on the 103 cases and the generated lines. These lines are far more crowded and
 faulty than a real plat, so the shares say nothing about how often this happens in practice.

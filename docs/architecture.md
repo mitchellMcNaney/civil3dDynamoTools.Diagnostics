@@ -32,7 +32,7 @@ Dynamo input
 | `CivilDynamoTools.Diagnostics` | Dynamo nodes and all Autodesk access |
 | `CivilDynamoTools.Diagnostics.Geometry` | Geometry logic with no Autodesk references |
 | `CivilDynamoTools.Diagnostics.Geometry.Tests` | Unit tests |
-| `CivilDynamoTools.QA.Core` | QA models and checks. No Autodesk, Dynamo or package references. Holds models and input checks (`Lines`, `Results`), the arithmetic of one comparison (`Arithmetic`) and the [comparison finder](milestone-1-proposal.md#the-finder-as-implemented) (`Discovery`). It cannot judge a line, and nothing uses it yet |
+| `CivilDynamoTools.QA.Core` | QA models and checks. No Autodesk, Dynamo or package references. Holds models and input checks (`Lines`, `Results`), the arithmetic of one comparison (`Arithmetic`) the [comparison finder](milestone-1-proposal.md#the-finder-as-implemented) (`Discovery`), and [what the comparisons mean for the line](milestone-1-step-6-design.md) (`Assessment`). Its entry point is `LineReviewer.Review`. It cannot pass a line yet, and nothing uses it |
 | `CivilDynamoTools.QA.Core.Tests` | Its unit tests, the reference cases, and the exhaustive reference implementation. That one never ships, and the production engine must not share code with it |
 | `development/CivilDynamoTools.Development` | Development-only diagnostic nodes. Not in the solution or the production package |
 
@@ -98,7 +98,7 @@ statistics.
 - Arithmetic never proves which label is wrong. A High finding may suggest where to look first, and keeps all
   contributing labels as evidence.
 - Unmarked distances count as measured, and are recorded as inferred.
-- Points within 0.05 ft (configurable) are noted as suspicious. That never connects or merges them.
+- Points within 0.05 ft ([configurable](milestone-1-step-6-design.md#settings)) are noted as suspicious. That never connects or merges them.
 - One finding never hides another that needs its own action. Related failures are grouped, not removed.
 
 **Coverage**

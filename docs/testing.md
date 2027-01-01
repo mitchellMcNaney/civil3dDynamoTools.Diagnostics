@@ -12,7 +12,8 @@ How the QA Core is tested, what the tests show today, and what is planned. Comma
 | `QA.Core.Tests/ReferenceCases` | The expected results are complete and written without mistakes | That production gives these results |
 | `QA.Core.Tests/Reference` | A slow, exhaustive implementation gives these results, and agrees with a second method on every small layout | Anything about production |
 | `QA.Core.Tests/Arithmetic` | The **production** arithmetic gives these results for comparisons that are supplied to it | That production finds the right comparisons |
-| `QA.Core.Tests/Discovery` | **Production** finds the comparisons on a line and evaluates them: nothing false, nothing lost in any stretch | **That it can judge a line. It cannot yet**, so nothing here means "pass" |
+| `QA.Core.Tests/Discovery` | **Production** finds the comparisons on a line and evaluates them: nothing false, nothing lost in any stretch | Anything about the line as a whole |
+| `QA.Core.Tests/Assessment` | **Production** judges a line: coverage with its reasons, issues, suggested review locations, and order | **That a line is right.** No line can pass before step 6B |
 
 No test is skipped. `HandCaseDiscoveryTests` took the place of the one that was, until production could find comparisons.
 
@@ -32,8 +33,8 @@ written:
 - The result models accept each expected result, and derive the same confidence and the same "agrees without reservation".
 - Expected results of [step 6B](milestone-1-consistency-design.md) come with a proof, checked by plain addition: positions for
   which every label is right, or two sets of labels that do not fit. Every case that passes must have one.
-- Exactly five cases (59a to 59d and 63b) would pass wrongly in the current result model. The test must be changed when
-  step 6B closes that gap.
+- Five cases (59a to 59d and 63b) have no reservation except that [consistency was not checked](milestone-1-step-6-design.md#nothing-can-pass-before-step-6b).
+  Without it they would pass wrongly. The test names them, and must be changed with step 6B.
 
 **Adding a case:** work out the result on paper first. Name every label, both totals, the limit and the reason. Add it to
 the document, then to the data. Never copy an expected result from the output of an engine.
@@ -45,7 +46,8 @@ information is the same in that stretch, not that the routes are identical.
 
 `Reference/` holds a second, slow and simple implementation of the written rules. It lists **every** allowed comparison on a
 small line, instead of choosing some. It is the standard for production, never ships, and may share only the input models with
-it. Both the [arithmetic](#production-arithmetic) and the [comparison finder](#comparison-finder) are compared with it.
+it. The [arithmetic](#production-arithmetic), the [comparison finder](#comparison-finder) and [how a line is judged](#judging-a-line) are
+compared with it.
 
 | File | Contents |
 | --- | --- |
@@ -80,13 +82,13 @@ Rank says nothing about severity, confidence, coverage or usefulness. See
 
 | Evidence | Lines | Shows |
 | --- | --- | --- |
-| Hand-worked cases | 103 | All agree: comparisons, totals, limits, severity, confidence, unresolved, unchecked, coverage, suggested review |
+| Hand-worked cases | 106 | All agree: comparisons, totals, limits, severity, confidence, unresolved, unchecked, coverage, suggested review |
 | Five points, every layout | 59,049 (590,490 stretches) | The second method finds the same number of comparisons, and the same rank in every stretch |
 | Four points, every layout, with equal and with contradicting sides | 2 × 4,096 (24,576 stretches each) | The same |
 | Random, fixed seeds | 5,000 | The same, with the situations below |
 | Values on every five-point layout | 5 × 59,049 | Exact labels agree. Rounded ones never exceed the limit. Differences equal the errors put in |
-| Changes that must not matter | 9 kinds, on 5,103 lines each | Order, direction, side names, position, unused points, repeated records, other groups |
-| Deliberate mistakes | 16 in rules, 7 in reporting | Each caught by the case chosen for it beforehand. 9 of the 16 are about choosing comparisons, and the second method catches those too |
+| Changes that must not matter | 9 kinds, on 5,106 lines each | Order, direction, side names, position, unused points, repeated records, other groups |
+| Deliberate mistakes | 17 in rules, 7 in reporting | Each caught by the case chosen for it beforehand. 9 of the 17 are about choosing comparisons, and the second method catches those too |
 
 **Restrictions of the generated lines**
 
@@ -114,6 +116,8 @@ Rank says nothing about severity, confidence, coverage or usefulness. See
 - **The first design fails on 192 of the 59,049 layouts**, 2 of them with labels on side A only. Every one reduces to the six
   extents of case 41: 0–2, 0–3, 1–2, 1–3, 2–4 and 3–4. So case 41 is the only kind of counterexample with five points under
   these restrictions, and there is none with four.
+- **Two rules changed with step 6.** The measured counterpart of a (P) label must have an established extent (case 72). And a label in an
+  unresolved comparison is no longer called one that does not fit, because it does. No hand-worked result changed.
 - **Three points the design left open:** several assumed labels on one side and extent, a group with a contradiction and an
   even larger difference, and coverage of a line with two units. The answers are now approved.
 
@@ -127,7 +131,7 @@ Rank says nothing about severity, confidence, coverage or usefulness. See
 - The hand-worked cases and the reference implementation were written by the same author. An independent review of the
   cases is therefore still valuable.
 - Two units on one line are covered only by cases 25 and 67.
-- Grouping into issues and identities belong to step 6 and are not covered.
+- It does not group into issues. `HandCaseCheck` and `ReviewCheck` do that from the written rules.
 
 ### When a generated line fails
 
@@ -146,7 +150,7 @@ hand-worked case, or by the reference implementation. The two share no code for 
 
 | Evidence | Amount | Shows |
 | --- | --- | --- |
-| Hand-worked cases | 103 | Every listed comparison: difference, sign, limit, outcome, severity, confidence, deciding pair, disputed labels |
+| Hand-worked cases | 106 | Every listed comparison: difference, sign, limit, outcome, severity, confidence, deciding pair, disputed labels |
 | Every comparison on the generated lines above, plus the random ones with two units | 1,775,544 evaluated, 30,663 unresolved, 13,681 refused | The same answer as the reference implementation. Reversing the routes changes only the sign |
 | Labels with the same extent on those lines | 29,356 groups | The severity of the most serious pair |
 | Every group of 2, 3 or 4 out of 18 labels, in every order | 111,132 groups | Exactly the result of comparing every pair, by a third calculation in whole numbers |
@@ -188,7 +192,7 @@ reference implementation is the standard. For **every stretch** of every line:
 | The same, sides contradict each other | 4,096 | 24,576 | 13,362 of 20,684 |
 | Random, one unit and two units | 2 × 5,000 | 2 × 106,060 | 17,351 of 41,360, and 10,802 of 18,059 |
 | Crowded: 4 to 6 points, many disputes, assumptions and unknown sides | 20,000 | 206,141 | 77,175 of 214,317 |
-| Hand-worked cases | 103 | | Exactly the comparisons written down, except where the document allows another choice |
+| Hand-worked cases | 106 | | Exactly the comparisons written down, except where the document allows another choice |
 
 Another 200,000 random and 300,000 crowded lines were checked once, after the last change to the finder.
 
@@ -242,8 +246,7 @@ After the correction, 500,000 more generated lines showed nothing.
 hand. They are also still in `AdversarialLineTests`, because the deliberate mistakes are matched to those tests by name. Before the
 correction, A against B 0–1, 1–3 was missing in case 69, and B 0–1, 1–3 against B 0–3 was called unresolved.
 
-**Not checked by any program yet:** their suggested review locations. The reference looks for one correction that settles the whole line,
-and these lines have two issues. Step 6 has to check them.
+**Their suggested review locations** are checked since step 6, in case 69 with both lists.
 
 ### What it does not show
 
@@ -253,19 +256,73 @@ and these lines have two issues. Step 6 has to check them.
 - Which labels are protected. The finder is not told, and compares all of them.
 - Anything about reading drawings. Whether the extents given to the finder are right is Milestone 2.
 
-## Deliberate mistakes in production
+## Judging a line
 
+`LineReviewer` gets a line, runs the finder, and says what the comparisons mean for the line. The rules are in the
+[design of step 6](milestone-1-step-6-design.md). For every line:
+
+| Check | How |
+| --- | --- |
+| Coverage and its reasons | The same as those of the reference, with the labels and stretches they name. For unresolved and mixed comparisons the reference names all, and production [enough of them](milestone-1-step-6-design.md#why-production-names-fewer-comparisons) |
+| Every comparison exactly once | Issues, unresolved and agreements together are the comparisons of the finder |
+| Issues | The written rules, applied in the simplest way: same basis, connected, no label in two of them, right severity, right references, right order |
+| Review locations | Every label is tried with every possible correction. With one established issue also compared with the complete list |
+| Nothing passes | Every line has the reservation that consistency was not checked |
+
+| Evidence | Lines | Shows |
+| --- | --- | --- |
+| Hand-worked cases | 106 | All of the above as written down, in cases 49, 69 and 71 with both lists |
+| Five points, every layout, two errors each | 59,049 | 57,458 issues. 23,184 are High and have a location |
+| Four points, every layout, sides contradict each other | 4,096 | The same checks |
+| Random, one unit and two units | 2 × 5,000 | The same checks |
+| Crowded | 20,000 | 29,637 issues. Of 13,068 established High ones, 11,015 have a location. 7,886 refer to others. 3,513 comparisons are unresolved |
+| Settings | | The distance for close points: default, other values, exactly at it, 0, invalid ones, and labels in another unit |
+| Random, with unusable annotations, conflicting records, unknown extents and (P) values | 5,000 | At least 100 lines with each reason |
+| Reasons, acted on and reviewed again | 25,106 | Doing what is named is enough: no mixed or unresolved comparison is left. No label concerned is missing from the review |
+| Suggested corrections, applied and reviewed again | 3,483 | Each settles its issue, and nothing that agreed before differs |
+
+**What must not change**
+
+| Change | Must stay the same |
+| --- | --- |
+| All assumed labels removed, or one added anywhere | Established issues completely: comparisons, severity, locations, identity, order |
+| Order, records supplied twice, direction of the line or of a label, (M) marks | The complete result |
+| Other values | The identity of every comparison still listed, and of every issue that still has the same first comparison |
+
+**Limits.** The search was stopped at every possible place. The result is never full, always names the limit, and never suggests a location.
+
+### What the work found
+
+- **A defect, found by the generated lines:** the same open choice on one stretch was reported more than once. Corrected.
+- **A defect, found by reading:** an annotation that is unusable for two reasons was reported twice. The generated lines have only one
+  reason each, so they could not show it. Corrected, with a test of its own.
+- **A check that was too weak, found in the review:** for unresolved and mixed comparisons it only asked whether production names any.
+  `ReasonsAreEnoughTests` now shows that it names enough. No omission was found.
+- **A reason that was missing:** on a line with an unresolved comparison, an assumed extent was not always named. Corrected.
+
+### What it does not show
+
+- **That the labels of a line are right.** No line passes, and a High difference may exist that is not listed. That is step 6B.
+- How useful the issues and locations are on a real plat. The generated lines are far more faulty.
+- The rules for issues have one author, in production and in the tests. Only the hand-worked cases protect against a misunderstanding.
+
+## Deliberate mistakes in production
 `tests/Test-ProductionFaults.ps1` copies the production source into an ignored folder, changes one rule at a time, and runs the tests
-against the result. It first shows that unchanged code passes. Run it after changing the arithmetic or the finder.
+against the result. It first shows that unchanged code passes. Run it after changing the arithmetic, the finder or how a line is judged.
 
 | Area | Mistakes | Result |
 | --- | --- | --- |
 | Arithmetic | 38 | Each is caught |
 | Discovery | 41 | Each is caught by the test chosen for it beforehand |
+| Assessment | 44 | Each is caught by the test chosen for it, one of them only after that test was added |
 
 **On the first run, 3 of the 40 discovery mistakes were not caught.** Two showed the gaps in the tests named above. The third makes
 the finder leave out an unresolved comparison that follows from *other unresolved* ones. That loses nothing, so it is not a mistake,
 and it was removed. Two were added: the defect that production had, for a side and for a label of unknown side.
+
+**On the first run, 1 of the 39 assessment mistakes was not caught:** an identity that changes once the labels agree. The tests changed
+lengths, but never corrected a contradiction. A test for that was added. Five mistakes
+were added later: one for the annotation reported twice, two for the distance of close points, and two for reasons that are left out.
 
 Several discovery mistakes are caught only with assumed labels. With established ones, the mixed step finds what the search between
 sides would miss.
@@ -276,9 +333,10 @@ Measured on 2026-12-31 on a computer with 14 logical processors.
 
 | Part | Time |
 | --- | --- |
-| All QA Core tests | 4.7 minutes |
-| Without `Category=Exhaustive` | A few seconds |
+| All QA Core tests | 5 to 8.5 minutes, depending on what else runs |
+| Without `Category=Exhaustive` | About 10 seconds |
 | Deliberate mistakes: arithmetic, discovery | About 25 minutes each |
+| Deliberate mistakes: assessment | About 6 minutes |
 
 The reference implementation refuses lines with more than 256 routes between two points, instead of cutting them short.
 
@@ -306,6 +364,22 @@ in total, not what it keeps.
 - **Slowest for its size:** totals that all end at one point, and every extent labeled. Neither grows faster than the square of the
   number of labels in these measurements.
 - The last line reaches the limit of 100,000 comparisons, and says so.
+
+**Judging a line,** measured alone. "Review" includes finding. Each is the fastest of several runs, so small differences mean nothing.
+
+| Line | Labels | Comparisons | Issues | Find, ms | Review, ms |
+| --- | --- | --- | --- | --- | --- |
+| 10,000 lots and an overall | 10,001 | 1 | 0 | 159 | 172 |
+| Every extent of 60 points, on both sides | 3,540 | 5,192 | 0 | 284 | 244 |
+| The same, every 10th label disputed | 3,894 | 5,202, 364 unresolved | 177 | 357 | 346 |
+| 1,000 lots, with a total to the end at each, one lot wrong | 1,999 | 999 | 1 | 206 | 198 |
+| 1,000 lots, with a total from the start at each, every 3rd label off by 0.01 | 1,999 | 999 | 272 | 18 | 26 |
+| 2,000 pairs that contradict each other | 4,000 | 2,000 | 2,000 | 45 | 61 |
+| 3,000 labels that overlap, nothing fits | 3,000 | 0 | 0 | 18 | 54 |
+| 3,000 labels inside each other, nothing fits | 3,000 | 0 | 0 | 33 | 74 |
+| 400 starts and 400 ends | 1,600 | 100,000, stopped | 0 | 1,346 | 1,280 |
+
+An ordinary drawing with 2,000 lines of 11 labels takes about 0.15 s, finding included.
 
 ## Checking the data tests themselves
 

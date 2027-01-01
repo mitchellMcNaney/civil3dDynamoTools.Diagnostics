@@ -58,9 +58,9 @@ dotnet test civil3dNodes.slnx -c Release --no-build
 .\development\CivilDynamoTools.Development\Build-DevelopmentPackage.ps1            # diagnostics, into dist-development\
 ```
 
-The full tests take about 5 minutes. For a quick run while working, add `--filter "Category!=Exhaustive"`. Run all of them
-before a commit. After changing the production arithmetic or the comparison finder, also run `tests\Test-ProductionFaults.ps1 -Area Arithmetic`
-or `-Area Discovery` (about 25 minutes each).
+The full tests take 5 to 9 minutes. For a quick run while working, add `--filter "Category!=Exhaustive"`. Run all of them
+before a commit. After changing the production arithmetic, the comparison finder or how a line is judged, also run
+`tests\Test-ProductionFaults.ps1` with `-Area Arithmetic`, `Discovery` or `Assessment`.
 
 The development project is not in the solution, so build it too after changing the files it shares with `src/`.
 

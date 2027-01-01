@@ -1,19 +1,20 @@
 # Session handoff
 
-Last updated 2026-12-31, when the design of step 6 was approved.
+Last updated 2026-12-31, when step 6 was accepted.
 
 ## Where things stand
 
 - **Goal:** a QA suite for subdivision plats. The first feature checks that displayed dimensions add up.
 - **Milestone 0:** accepted and cleaned up. The [regression checks in Civil 3D](milestone-0-regression.md) are open.
-- **Milestone 1:** the [design](milestone-1-proposal.md) is approved in principle. Steps 1 to 5 are accepted. The
-  [comparison finder](milestone-1-proposal.md#the-finder-as-implemented) finds and evaluates the comparisons on a line, but does not
-  judge the line. That is step 6. Its [design](milestone-1-step-6-design.md) is approved and may be implemented.
+- **Milestone 1:** the [design](milestone-1-proposal.md) is approved in principle. Steps 1 to 6 are accepted. The
+  [comparison finder](milestone-1-proposal.md#the-finder-as-implemented) finds and evaluates the comparisons on a line.
+- **Step 6**, which judges the line, is [implemented](milestone-1-step-6-design.md). Entry point:
+  `LineReviewer.Review`, with optional `ReviewSettings`. No line can pass before step 6B.
 - **Step 6B**, whether all labels can be right at once, is [designed](milestone-1-consistency-design.md) (revision 2, approved in
   principle) but not authorized. A search that records strictness as yes or no would miss conflicts. The design explains why.
 - **Git:** branch `milestone-0-annotation-probe`, pushed to `origin` up to `740c886`. Later commits are local. The GitHub repository is
   **public**. Nothing is merged into `main`. Push or merge only when the user asks for it.
-- **Baseline:** 199 existing and 1,408 QA Core tests pass, none is skipped, with three known MSB3277 warnings. See
+- **Baseline:** 199 existing and 1,608 QA Core tests pass, none is skipped, with three known MSB3277 warnings. See
   [testing.md](testing.md).
 
 ## What was settled
@@ -33,6 +34,11 @@ Last updated 2026-12-31, when the design of step 6 was approved.
 - Removing every assumed label must leave the established comparisons exactly as they were. The finder therefore searches twice.
 - That the answer to a disputed comparison is known does not mean that both sides are settled. The finder got this wrong at first,
   and only one random line in about 170,000 showed it ([details](testing.md#the-defect-in-the-finder)).
+- Established findings are grouped as if assumed labels did not exist. An assumption can add an issue, but never change an established one
+  or its suggested review locations (cases 69 and 71).
+- Coverage reasons may be shorter than the complete list, but whoever acts on all of them is done
+  ([details](milestone-1-step-6-design.md#why-production-names-fewer-comparisons)).
+- The distance for close points is in the unit of the stations. Milestone 2 has to supply it if stations are not in feet.
 - Comparisons that follow from others are kept. A High one can still be missing from the list, so **step 6B has to make sure that
   [no High stays hidden](milestone-1-consistency-design.md#required-no-hidden-high)**.
 
@@ -51,11 +57,10 @@ Evidence and limits are in [architecture.md](architecture.md#what-the-live-exper
 
 1. The [regression checks](milestone-0-regression.md): the five `Parcel.*` nodes, development revision 4, and package
    separation.
-2. Review of step 6, once it is implemented.
+2. The decision whether to start step 6B.
 
 ## Next steps
 
-1. Implement step 6, with cases 71 to 73. Then stop for review.
-2. Step 6B, before anything may pass. It is not authorized.
-3. Before Milestone 2: work out how to establish a spanning label's extent, and go through
+1. Step 6B, before anything may pass. Neither its design work nor its implementation is authorized yet.
+2. Before Milestone 2: work out how to establish a spanning label's extent, and go through
    [what production use still requires](roadmap.md#required-before-production-use).
