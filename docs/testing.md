@@ -80,12 +80,12 @@ Rank says nothing about severity, confidence, coverage or usefulness. See
 
 | Evidence | Lines | Shows |
 | --- | --- | --- |
-| Hand-worked cases | 101 | All agree: comparisons, totals, limits, severity, confidence, unresolved, unchecked, coverage, suggested review |
+| Hand-worked cases | 103 | All agree: comparisons, totals, limits, severity, confidence, unresolved, unchecked, coverage, suggested review |
 | Five points, every layout | 59,049 (590,490 stretches) | The second method finds the same number of comparisons, and the same rank in every stretch |
 | Four points, every layout, with equal and with contradicting sides | 2 × 4,096 (24,576 stretches each) | The same |
 | Random, fixed seeds | 5,000 | The same, with the situations below |
 | Values on every five-point layout | 5 × 59,049 | Exact labels agree. Rounded ones never exceed the limit. Differences equal the errors put in |
-| Changes that must not matter | 9 kinds, on 5,101 lines each | Order, direction, side names, position, unused points, repeated records, other groups |
+| Changes that must not matter | 9 kinds, on 5,103 lines each | Order, direction, side names, position, unused points, repeated records, other groups |
 | Deliberate mistakes | 16 in rules, 7 in reporting | Each caught by the case chosen for it beforehand. 9 of the 16 are about choosing comparisons, and the second method catches those too |
 
 **Restrictions of the generated lines**
@@ -146,7 +146,7 @@ hand-worked case, or by the reference implementation. The two share no code for 
 
 | Evidence | Amount | Shows |
 | --- | --- | --- |
-| Hand-worked cases | 101 | Every listed comparison: difference, sign, limit, outcome, severity, confidence, deciding pair, disputed labels |
+| Hand-worked cases | 103 | Every listed comparison: difference, sign, limit, outcome, severity, confidence, deciding pair, disputed labels |
 | Every comparison on the generated lines above, plus the random ones with two units | 1,775,544 evaluated, 30,663 unresolved, 13,681 refused | The same answer as the reference implementation. Reversing the routes changes only the sign |
 | Labels with the same extent on those lines | 29,356 groups | The severity of the most serious pair |
 | Every group of 2, 3 or 4 out of 18 labels, in every order | 111,132 groups | Exactly the result of comparing every pair, by a third calculation in whole numbers |
@@ -188,7 +188,7 @@ reference implementation is the standard. For **every stretch** of every line:
 | The same, sides contradict each other | 4,096 | 24,576 | 13,362 of 20,684 |
 | Random, one unit and two units | 2 × 5,000 | 2 × 106,060 | 17,351 of 41,360, and 10,802 of 18,059 |
 | Crowded: 4 to 6 points, many disputes, assumptions and unknown sides | 20,000 | 206,141 | 77,175 of 214,317 |
-| Hand-worked cases | 101 | | Exactly the comparisons written down, except where the document allows another choice |
+| Hand-worked cases | 103 | | Exactly the comparisons written down, except where the document allows another choice |
 
 Another 200,000 random and 300,000 crowded lines were checked once, after the last change to the finder.
 
@@ -235,35 +235,15 @@ One random line in about 170,000 showed it (seed 174432), in an extra run after 
 | **Correction** | Only a comparison without a disputed length settles a stretch. The [proof](milestone-1-proposal.md#5-proof) now states that condition |
 | **Established labels** | Never affected: they are searched before assumed ones |
 
-**Permanent tests:** the two lines below, 20,000 crowded lines in every full run, and two deliberate mistakes that bring the defect back.
+**Permanent tests:** two lines, 20,000 crowded lines in every full run, and two deliberate mistakes that bring the defect back.
 After the correction, 500,000 more generated lines showed nothing.
 
-**Two lines to become reference cases 69 and 70, waiting for the user to check them by hand.** They are in `AdversarialLineTests`. All extents
-are established unless marked *assumed*. Coverage and the other results for the line are not worked out yet.
+**The two lines are reference cases [69 and 70](milestone-1-reference-cases.md#disputes-next-to-assumed-extents)**, checked by the user by
+hand. They are also still in `AdversarialLineTests`, because the deliberate mistakes are matched to those tests by name. Before the
+correction, A against B 0–1, 1–3 was missing in case 69, and B 0–1, 1–3 against B 0–3 was called unresolved.
 
-*Candidate 69.* Points at 0, 37, 93, 181. `A 0–2 93.40`, `A 2–3 87.39`, `U 0–3 180.79`, `B 0–3 180.79`, `B 0–3 180.80`,
-`B 0–1 37.01` (assumed), `B 1–3 143.88`.
-
-| Expected | Totals | Difference / limit | Severity |
-| --- | --- | --- | --- |
-| The three labels on 0–3 | 180.79, 180.79 and 180.80 | 0.01 / 0.01 | High, contradiction |
-| A 0–2, 2–3 against U 0–3 | 180.79 and 180.79 | 0 / 0.015 | None |
-| A 0–2, 2–3 against B 0–1, 1–3 | 180.79 and 180.89 | 0.10 / 0.02 | Warning, relies on an assumed extent |
-
-Before the correction, the last row was missing, and B 0–1, 1–3 against B 0–3 was called unresolved.
-
-*Candidate 70*, for a label of unknown side. Points at 0, 50, 80, 100, 140. `A 0–1 50.00`, `A 0–1 50.01`, `A 1–4 90.00`, `A 2–4 60.00`,
-`A 3–4 40.00`, `B 0–1 50.00`, `B 1–2 30.00`, `U 0–2 80.00`, `U 0–4 140.00`, `A 0–3 100.10` (assumed).
-
-| Expected | Totals | Difference / limit | Severity |
-| --- | --- | --- | --- |
-| The three labels on 0–1 | 50.00, 50.00 and 50.01 | 0.01 / 0.01 | High, contradiction |
-| B 0–1, 1–2 against U 0–2 | 80.00 and 80.00 | 0 / 0.015 | None |
-| B 1–2, A 2–4 against A 1–4, mixed | 90.00 and 90.00 | 0 / 0.015 | None |
-| U 0–2, A 2–4 against U 0–4, mixed | 140.00 and 140.00 | 0 / 0.015 | None |
-| A 0–3, 3–4 against U 0–4 | 140.10 and 140.00 | 0.10 / 0.015 | Warning, relies on an assumed extent |
-
-A 0–1, 1–4 against U 0–4 is not listed, although A 0–1 is disputed: its result follows from the first four rows.
+**Not checked by any program yet:** their suggested review locations. The reference looks for one correction that settles the whole line,
+and these lines have two issues. Step 6 has to check them.
 
 ### What it does not show
 

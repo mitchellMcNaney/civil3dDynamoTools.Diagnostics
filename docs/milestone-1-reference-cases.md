@@ -11,7 +11,8 @@ data is synthetic.
 - Results marked **step 6B** are expected later. Nothing produces them.
 
 **Changed since the first version:** the results of 31, 38 and 40. Case 21 is split into six, and 40 into two. Cases 41 to
-58 came with the first review, 59 to 66 with the second, and 67 and 68 with step 4. Case numbers are otherwise the same.
+58 came with the first review, 59 to 66 with the second, 67 and 68 with step 4, and 69 and 70 after step 5. Case numbers are
+otherwise the same.
 
 **Changed by decision, not to match a program (step 4):** 61b is a Warning instead of High, and the coverage of 31 and 46 is
 partial instead of full. See [the decisions](milestone-1-proposal.md#15-decisions).
@@ -201,6 +202,34 @@ In 67, stations are in feet and m marks a label in meters. Exactly, 50 ft = 15.2
 
 **Generated stress version of 65:** the test data can also produce a group of any size, such as 10,000 labels. It is not
 hand-worked, and is used only to check that no label is lost.
+
+## Disputes next to assumed extents
+
+These two lines guard a [defect found in step 5](testing.md#the-defect-in-the-finder). The displayed values do not fit the stations,
+which only set the order.
+
+| # | Input | Expected | Coverage | Conf. | Why |
+| --- | --- | --- | --- | --- | --- |
+| 69 | Stations 0, 37, 93, 181. A 0–2 93.40, 2–3 87.39. Unknown side 0–3 180.79. B 0–3 180.79 and a second label B 0–3 180.80, B 0–1 37.01 **assumed**, B 1–3 143.88 | 0–3, the three labels: 0.01 / 0.01. High. 0–3, A against the unknown side: 180.79 = 180.79. Limit 0.015. 0–3, A against B 0–1 and 1–3 (or equivalent): 180.79 and 180.89: 0.10 / 0.02. Warning, low confidence, **not explained by rounding**. Two issues. Suggested review location: the B 0–3 that shows 180.80. [The other choice](#the-other-choice-in-case-69) | Partial, as 31: only the assumed B 0–1 allows B 1–3 to be checked | Normal and low | The disputed overalls of B are known to follow from other comparisons. That says nothing about B 0–1 and 1–3 |
+| 70 | Stations 0, 50, 80, 100, 140. A 0–1 50.00 and a second label A 0–1 50.01, A 1–4 90.00, 2–4 60.00, 3–4 40.00, A 0–3 100.10 **assumed**. B 0–1 50.00, 1–2 30.00. Unknown side 0–2 80.00, 0–4 140.00 | 0–1, the three labels: 0.01 / 0.01. High. 0–2: 80.00 = 80.00. 1–4: 90.00 = 90.00, mixed. 0–4, unknown side 0–2 and A 2–4 against the unknown side: 140.00 = 140.00, mixed. Limits 0.015. 0–4, A 0–3 and 3–4 against the unknown side: 140.10 and 140.00: 0.10 / 0.015. Warning, low confidence, **not explained by rounding**. Two issues. Suggested review location: the A 0–1 that shows 50.01 | Partial, as 31: only the assumed A 0–3 allows A 3–4 to be checked | Normal and low | The same for a label of unknown side. A 0–1 and 1–4 against 0–4 is not listed, because its result follows from the first four |
+
+### The other choice in case 69
+
+The chain B 0–1, 1–3 has to be compared once. Two comparisons do that equally well. The facts are the same, but by the current rule for
+[issues](milestone-1-proposal.md#7-from-comparisons-to-findings) the presentation is not:
+
+| | As listed: against A 0–2, 2–3 | Just as valid: against the unknown side 0–3 |
+| --- | --- | --- |
+| Totals | 180.79 and 180.89 | 180.79 and 180.89 |
+| Difference / limit | 0.10 / 0.02, 4 values | 0.10 / 0.015, 3 values |
+| Result | Warning, low confidence | Warning, low confidence |
+| Shares a label with the contradiction | No | Yes, the label of unknown side |
+| Issues | Two | One |
+| Suggested review location | The B 0–3 that shows 180.80 | None. No single correction makes both comparisons agree |
+
+A 0–2, 2–3 against the unknown side is not a matter of choice. It is the only check of side A that relies on no assumption.
+
+Whether the choice may have this effect is a question for the step 6 design.
 
 ### Overlap with earlier cases
 

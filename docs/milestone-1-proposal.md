@@ -714,5 +714,5 @@ in [all small groups tested](testing.md#production-arithmetic).
 | 5 | The contradiction rule comes before the midpoint rule | 21a |
 | 6 | Step 6B will check whether all labels of a line can be right at once. Designed now, implemented later. `LineAssessment` will then require its answer, and only "possible" allows a pass | 51, 56, 59, 62, 63 |
 | 7 | Statistical severity stays deferred | 38, 39 |
-| 8 | The two lines that guard the [defect found in step 5](testing.md#the-defect-in-the-finder) become cases 69 and 70. In principle: the user checks them by hand first. Until then they are ordinary tests | |
+| 8 | The two lines that guard the [defect found in step 5](testing.md#the-defect-in-the-finder) are cases 69 and 70. The user has checked them by hand | 69, 70 |
 | 9 | The [speed and the limits](#12-complexity-and-performance) of the finder are accepted | |

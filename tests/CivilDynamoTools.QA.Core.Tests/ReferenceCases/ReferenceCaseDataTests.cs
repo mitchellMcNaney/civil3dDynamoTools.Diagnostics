@@ -27,12 +27,12 @@ public class ReferenceCaseDataTests
     // Completeness
 
     [Fact]
-    public void All_68_numbers_are_present_once_and_match_the_document()
+    public void All_70_numbers_are_present_once_and_match_the_document()
     {
         var ids = Cases.All.Select(c => c.Id).ToList();
-        Assert.Equal(101, ids.Count);
+        Assert.Equal(103, ids.Count);
         Assert.Equal(ids.Count, ids.Distinct().Count());
-        Assert.Equal(Enumerable.Range(1, 68), ids.Select(id => int.Parse(id.TrimEnd('a', 'b', 'c', 'd', 'e', 'f'))).Distinct());
+        Assert.Equal(Enumerable.Range(1, 70), ids.Select(id => int.Parse(id.TrimEnd('a', 'b', 'c', 'd', 'e', 'f'))).Distinct());
 
         var documented = Regex.Matches(File.ReadAllText(DocumentPath()), @"^\| (\d+[a-f]?) \|", RegexOptions.Multiline)
             .Select(match => match.Groups[1].Value);

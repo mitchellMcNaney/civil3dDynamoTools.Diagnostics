@@ -10,7 +10,7 @@ synthetic drawing. Unsafe experimental code is removed, and the rest is in a sep
 **Milestone 1: steps 1 to 5 accepted.** Production finds the comparisons on a line and evaluates them. It cannot judge a line:
 coverage, issues and the answer "agrees without reservation" are step 6. Its design comes first and needs approval. [Step 6B](milestone-1-consistency-design.md), whether all labels can be right at once, is designed only.
 
-Baseline: 199 existing tests, 1,386 QA Core tests, none skipped, and three known MSB3277 warnings. What the
+Baseline: 199 existing tests, 1,408 QA Core tests, none skipped, and three known MSB3277 warnings. What the
 tests do and do not show is in [testing.md](testing.md). The code that talks to Civil 3D has no automated tests; only live
 experiments check it.
 

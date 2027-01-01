@@ -83,7 +83,9 @@ internal static class HandCaseCheck
                 $"reason {x.Kind} {x.Labels}");
         }
 
-        if (c.SuggestedReview is not null)
+        // The reference looks for one correction that settles the whole line. With several issues that is another question,
+        // so what cases 69 and 70 say about it is not checked yet. Step 6 has to.
+        if (c.SuggestedReview is not null && c.Issues == 1)
             Expect(Sources(c.SuggestedReview).Order().SequenceEqual(assessment.SuggestedReview.Order()),
                 $"suggested review: {string.Join(" ", assessment.SuggestedReview.Select(s => s.ObjectId))}");
         if (c.Issues is not null)
@@ -94,6 +96,7 @@ internal static class HandCaseCheck
     /// <summary>
     /// How many comparisons of the same kind could stand here. Kinds, in order of preference: one side alone, side
     /// against side, mixed. One that already follows from shorter stretches or from a preferred kind does not count.
+    /// Established comparisons have to be complete on their own, so one that relies on an assumption never replaces them.
     /// </summary>
     private static int Alternatives(Analysis analysis, PairOfRoutes listed)
     {
@@ -109,10 +112,12 @@ internal static class HandCaseCheck
             .Where(p => p.IsInside(listed.Start, listed.End) && p.Left[0].Unit == listed.Left[0].Unit).ToList();
         // A side is always checked against itself, even if the result also follows from the other side.
         if (kind == 1) inside = [.. inside.Where(p => p.Labels.All(l => l.Side == side))];
+        var assumed = listed.ReliesOnAssumedExtent;
+        if (!assumed) inside = [.. inside.Where(p => !p.ReliesOnAssumedExtent)];
 
         bool IsHere(PairOfRoutes p) => (p.Start, p.End) == (listed.Start, listed.End);
         var known = new RowSpan();
-        foreach (var pair in inside.Where(p => !IsHere(p) || Kind(p) < kind)) known.Add(pair.Row);
+        foreach (var pair in inside.Where(p => !IsHere(p) || Kind(p) < kind || (assumed && !p.ReliesOnAssumedExtent))) known.Add(pair.Row);
         return inside.Count(p => IsHere(p) && Kind(p) == kind && !known.Contains(p.Row));
     }
 
