@@ -144,6 +144,12 @@ public sealed class DimensionedLine
         RepeatedSources,
         ConflictingRecords);
 
+    /// <summary>
+    /// The same line, always read from the end with the lower identity, so the direction in which it was drawn has no effect.
+    /// </summary>
+    internal DimensionedLine InFixedDirection() => Points[0].Id.CompareTo(Points[^1].Id) > 0 ? Reversed() : this;
+
+
     private static Dictionary<PointId, double> CheckPoints(ImmutableArray<LinePoint> points)
     {
         if (points.Length < 2)

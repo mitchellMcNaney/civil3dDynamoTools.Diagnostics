@@ -6,16 +6,16 @@ Shows that the tests detect mistakes in the PRODUCTION code, not only in the ref
 Copies src\CivilDynamoTools.QA.Core into an ignored bin folder, changes one rule in the copy, builds it, and runs the
 tests of that area against it. The real source is only read. Build the tests in Release first. Uses no network.
 
-For discovery, the test that should notice was chosen before the first run. If only others notice, that is reported.
+For discovery and assessment, the test that should notice was chosen before the first run. If only others notice, that is reported.
 
 .PARAMETER Area
-Arithmetic (about 25 minutes), Discovery, or both.
+Arithmetic, Discovery, Assessment, or all of them.
 
 .PARAMETER Only
 Runs only the faults whose name contains this text.
 #>
 [CmdletBinding()]
-param([ValidateSet('Arithmetic', 'Discovery', 'Both')][string]$Area = 'Both', [string]$Only = '')
+param([ValidateSet('Arithmetic', 'Discovery', 'Assessment', 'All')][string]$Area = 'All', [string]$Only = '')
 
 $ErrorActionPreference = 'Stop'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
@@ -144,10 +144,73 @@ $discoveryFaults = @(
     @('report: depends on the direction of the line', $finder, 'if (first.CompareTo(last) > 0)', 'if (first.CompareTo(last) > 1000000)', 'Direction_in_which_the_line_is_supplied')
 )
 
+$coverage = 'Assessment\CoverageRules.cs'
+$grouping = 'Assessment\IssueGrouping.cs'
+$locations = 'Assessment\ReviewLocations.cs'
+$reviewer = 'Assessment\LineReviewer.cs'
+$judged = 'It_judges_the_line_as_worked_out'
+$stopped = 'Every_possible_place_to_stop'
+
+$assessmentFaults = @(
+    @('NO FAULT', $reviewer, 'public static class LineReviewer', 'public static class LineReviewer', ''),
+
+    @('coverage: a limit is not mentioned', $coverage, '.Concat(search.Limitations)', '.Concat(search.Limitations.Where(l => l.Kind != CoverageLimitationKind.ResourceLimit))', $stopped),
+    @('coverage: reasons are made up although the search stopped', $coverage, 'if (search.IsComplete)', 'if (labels.Length > 0)', $stopped),
+    @('coverage: unusable annotations not mentioned', $coverage, 'in line.UnusableAnnotations.Select(', 'in line.UnusableAnnotations.Take(0).Select(', $judged),
+    @('coverage: conflicting records not mentioned', $coverage, 'in line.ConflictingRecords)', 'in line.ConflictingRecords.Take(0))', $judged),
+    @('coverage: unknown extents not mentioned', $coverage, 'yield return new CoverageLimitation(CoverageLimitationKind.UnknownExtent, [dimension.Source]);', 'continue;', $judged),
+    @('coverage: (P) values not mentioned', $coverage, 'else if (dimension.Measured is null && ', 'else if (dimension.Measured is null && line.Points.IsEmpty && ', $judged),
+    @('coverage: an assumed label stands for a (P) value', $coverage, 'Measured: not null, Extent: SpanExtent { IsEstablished: true }', 'Measured: not null, Extent: SpanExtent', $judged),
+    @('coverage: two units not mentioned', $coverage, 'labels.DistinctBy(l => l.Value.Unit).Count() > 1', 'labels.DistinctBy(l => l.Value.Unit).Count() > 2', $judged),
+    @('coverage: a stretch without a label not mentioned', $coverage, '(covering += change[i]) == 0', '(covering += change[i]) < 0', $judged),
+    @('coverage: an annotation is mentioned twice', $coverage, '.Select(u => u.Source).Distinct()', '.Select(u => u.Source)', 'An_annotation_that_is_unusable'),
+    @('coverage: a missing part not mentioned', $coverage, 'if (!hasParts) continue;', 'continue;', $judged),
+    @('coverage: labels with the same end count as overlapping', $coverage, 'leftOver[j].To <= leftOver[i].To) continue;', 'leftOver[j].To < leftOver[i].To) continue;', 'Every_small_layout'),
+    @('coverage: a run of overlaps is divided', $coverage, 'groups.Join(i, j);', '', 'Overlapping_labels_give_one_reason'),
+    @('coverage: unresolved comparisons not mentioned', $coverage, '.Concat(Unresolved(search))', '', $judged),
+    @('coverage: the same choice is mentioned twice', $coverage, '.Distinct(new SameSources())', '', 'Every_crowded_line'),
+    @('coverage: warnings are no difference', $coverage, 'evaluated.Any(c => c.Evaluation is ArithmeticResult { Difference: > 0 })', 'evaluated.Any(c => c.Evaluation is ArithmeticResult { Severity: Severity.High })', $judged),
+    @('coverage: points exactly at the distance are not close', $coverage, '<= settings.ClosePointDistance', '< settings.ClosePointDistance', 'Points_exactly_at'),
+    @('coverage: the distance for close points is ignored', $coverage, '<= settings.ClosePointDistance', '<= 0.05', 'Another_distance'),
+    @('coverage: a distance for close points that makes no sense', 'Assessment\ReviewSettings.cs', '!(closePointDistance >= 0 && double.IsFinite(closePointDistance))', 'closePointDistance < 0', 'A_distance_that_makes'),
+
+    @('reasons: only one unresolved comparison is named', $coverage, '.Concat(Unresolved(search))', '.Concat(Unresolved(search).Take(1))', 'On_every_line'),
+    @('reasons: only one mixed comparison is named', 'Discovery\UnitSearch.cs', 'if (relations.Contains(row.One, row.Other)) continue;', 'if (notAllowed.Count > 0 || relations.Contains(row.One, row.Other)) continue;', 'On_every_line'),
+
+    @('assumed: completes the coverage of a label', $coverage, '&& !inSafe.Contains(d.Source))', '&& inSafe.Count < 0)', $judged),
+    @('assumed: completes the coverage of a stretch', $coverage, '|| StretchesWithout(line, established).Count > StretchesWithout(line, labels).Count', '', 'Every_crowded_line'),
+    @('assumed: completes the relationship of other labels', $coverage, '|| (!EveryRelationshipIsChecked(established, safe) && EveryRelationshipIsChecked(labels, evaluated))', '', 'An_assumed_link_between'),
+    @('assumed: a few of them are not mentioned', $coverage, 'evaluated.Any(c => Issue.BasisOf(c) == IssueBasis.Assumption),', 'evaluated.All(c => Issue.BasisOf(c) == IssueBasis.Assumption),', $judged),
+    @('assumed: joins established issues', $grouping, '.ToLookup(f => Issue.BasisOf(f.Comparison));', '.ToLookup(f => IssueBasis.Established);', $judged),
+    @('assumed: related issues not mentioned', $grouping, 'established.Where(related.Contains)', 'established.Where(i => related.Count < 0)', 'Case_71_keeps_both'),
+    @('assumed: an agreement rules out a location', $locations, ' && Issue.BasisOf(c) == IssueBasis.Established)', ')', 'Removing_every_assumed_label'),
+    @('assumed: explains an established dispute', $reviewer, 'established.GetValueOrDefault(s) ?? (Issue.BasisOf(c) == IssueBasis.Assumption ? assumed.GetValueOrDefault(s) : null)', 'assumed.GetValueOrDefault(s) ?? established.GetValueOrDefault(s)', 'Removing_every_assumed_label'),
+
+    @('pass: the missing check of consistency is not mentioned', 'Results\LineAssessment.cs', 'reservations.Add(LineReservation.ConsistencyNotChecked);', 'if (reservations.Count > 0) reservations.Add(LineReservation.ConsistencyNotChecked);', $judged),
+
+    @('issues: a shared label does not connect', $grouping, 'groups.Join(i, usedBy[label.Source]);', 'groups.Of(i);', $judged),
+    @('issues: not in order of severity', $grouping, '.OrderByDescending(i => i.Issue.Severity)', '.OrderBy(i => i.Issue.Severity)', 'Issues_are_in_order'),
+    @('issues: assumptions come first', $grouping, '.ThenBy(i => i.Issue.Basis)', '.ThenByDescending(i => i.Issue.Basis)', 'Issues_are_in_order'),
+    @('issues: start with the most serious comparison', $grouping, 'failing.OrderBy(f => f.End - f.Start)', 'failing.OrderByDescending(f => f.Severity).ThenBy(f => f.End - f.Start)', 'Every_random_line'),
+    @('issues: depend on the direction of the line', $reviewer, 'line = line.InFixedDirection();', '', 'Direction_in_which_the_line_is_supplied'),
+    @('identity: depends on severity', 'Results\LineReview.cs', 'new ComparisonIdentity(lineId, KindOf(comparison),', 'new ComparisonIdentity(lineId, comparison.Evaluation is ArithmeticResult { Difference: 0 } ? ComparisonKind.Chain : KindOf(comparison),', 'Correcting_a_label_changes_no_identity'),
+
+    @('location: disturbs what agrees', $locations, 'corrections.Keys.Where(source => !_inAgreement.Contains(source))', 'corrections.Keys', 'Every_small_layout'),
+    @('location: needs two different corrections', $locations, ' && value == c.Value)', ')', $judged),
+    @('location: explains only a part of the issue', $locations, 'others.TryGetValue(c.Key, out var value) && value == c.Value', '!others.TryGetValue(c.Key, out var value) || value == c.Value', $judged),
+    @('location: corrected in the wrong direction', $locations, 'Shown(label) - excess', 'Shown(label) + excess', $judged),
+    @('location: a negative length', $locations, '.Where(c => c.Value >= 0)', '.Where(c => c.Value != 0.123m)', 'A_label_is_not_suggested_if'),
+    @('location: one of several equal labels', $locations, 'if (own.Count() == 1) corrections.Add(own.Single().Source', 'corrections.Add(own.First().Source', 'In_a_group_only'),
+    @('location: although only a warning', $grouping, 'group.Any(f => f.Severity == Severity.High) ? locations.For(comparisons) : []', 'locations.For(comparisons)', $judged),
+    @('location: although the search stopped', $locations, 'if (!search.IsComplete) return [];', '', $stopped)
+)
+
 $runs = @()
-if ($Area -ne 'Discovery') { $runs += , @('Arithmetic', $arithmeticFaults, 'FullyQualifiedName~Tests.Arithmetic') }
+if ($Area -in 'Arithmetic', 'All') { $runs += , @('Arithmetic', $arithmeticFaults, 'FullyQualifiedName~Tests.Arithmetic') }
 # Leaves out what measures time, and the longest test, which repeats every layout for each of its labels.
-if ($Area -ne 'Arithmetic') { $runs += , @('Discovery', $discoveryFaults, 'FullyQualifiedName~Tests.Discovery&FullyQualifiedName!~Performance&FullyQualifiedName!~A_hundredth') }
+if ($Area -in 'Discovery', 'All') { $runs += , @('Discovery', $discoveryFaults, 'FullyQualifiedName~Tests.Discovery&FullyQualifiedName!~Performance&FullyQualifiedName!~A_hundredth') }
+
+if ($Area -in 'Assessment', 'All') { $runs += , @('Assessment', $assessmentFaults, 'FullyQualifiedName~Tests.Assessment&FullyQualifiedName!~Performance') }
 
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 $copy = Join-Path $work 'source'

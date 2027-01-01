@@ -20,14 +20,14 @@ public class DiscoveryPerformanceTests(ITestOutputHelper output)
     private static string Shown(double feet) => feet.ToString("F2", CultureInfo.InvariantCulture);
 
     /// <summary>Points 10 ft apart. Every label shows its exact length.</summary>
-    private static DimensionedLine LineOf(int points, IEnumerable<(LineSide Side, int From, int To)> labels) =>
+    internal static DimensionedLine LineOf(int points, IEnumerable<(LineSide Side, int From, int To)> labels) =>
         new TestLine([.. Enumerable.Range(0, points).Select(i => (i, 10.0 * i))],
             [.. labels.Select((l, i) => new CaseLabel($"{l.Side}{l.From}-{l.To}#{i}", l.Side, l.From, l.To, Shown(10.0 * (l.To - l.From))))]).ToLine();
 
-    private static IEnumerable<(LineSide, int, int)> Row(LineSide side, int count, int each = 1) =>
+    internal static IEnumerable<(LineSide, int, int)> Row(LineSide side, int count, int each = 1) =>
         Enumerable.Range(0, count).Select(i => (side, i * each, (i + 1) * each));
 
-    private static IEnumerable<(LineSide, int, int)> EveryExtent(LineSide side, int points) =>
+    internal static IEnumerable<(LineSide, int, int)> EveryExtent(LineSide side, int points) =>
         from start in Enumerable.Range(0, points) from end in Enumerable.Range(start + 1, points - start - 1) select (side, start, end);
 
     private ComparisonSearch Measure(string what, DimensionedLine line)
@@ -103,23 +103,23 @@ public class DiscoveryPerformanceTests(ITestOutputHelper output)
             Expect(size * size, $"{size} starts and {size} ends through the same two points", LineOf(2 * size + 2, StartsAndEnds(size)));
     }
 
-    private static IEnumerable<(LineSide, int, int)> StartsAndEnds(int size) => Enumerable.Range(0, size).SelectMany(i => new[]
+    internal static IEnumerable<(LineSide, int, int)> StartsAndEnds(int size) => Enumerable.Range(0, size).SelectMany(i => new[]
     {
         (LineSide.A, i, size), (LineSide.A, i, size + 1), (LineSide.A, size, size + 2 + i), (LineSide.A, size + 1, size + 2 + i),
     });
 
     /// <summary>A second label for the same extent, 0.01 longer.</summary>
-    private static Dimension Changed(Dimension d) => new(new SourceId("EXAMPLE-DRAWING", d.Source.ObjectId + "x", "Distance"), d.Extent, d.Side,
+    internal static Dimension Changed(Dimension d) => new(new SourceId("EXAMPLE-DRAWING", d.Source.ObjectId + "x", "Distance"), d.Extent, d.Side,
         new MeasuredValue(new DisplayedValue(d.Measured!.Displayed.Value + 0.01m, 2, LengthUnit.Feet, "changed"), MeasuredMarking.Inferred));
+
+    internal static Dimension Assumed(Dimension d) => d.Extent is SpanExtent span
+        ? new(d.Source, Extent.Assumed(span.Ends.First, span.Ends.Second, "Synthetic"), d.Side, d.Measured) : d;
 
     [Fact]
     public void Large_lines_with_disputes_and_assumptions()
     {
         DimensionedLine With(DimensionedLine line, Func<Dimension, int, IEnumerable<Dimension>> change) =>
             DimensionedLine.Create(line.Id, line.Points, line.Dimensions.SelectMany((d, i) => change(d, i)));
-        static Dimension Assumed(Dimension d) => d.Extent is SpanExtent span
-            ? new(d.Source, Extent.Assumed(span.Ends.First, span.Ends.Second, "Synthetic"), d.Side, d.Measured) : d;
-
         void Run(string what, DimensionedLine line)
         {
             Assert.True(Measure($"{what}, every 10th disputed", With(line, (d, i) => i % 10 == 0 ? [d, Changed(d)] : [d])).IsComplete);
