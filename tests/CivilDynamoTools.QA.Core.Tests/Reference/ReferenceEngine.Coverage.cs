@@ -13,7 +13,9 @@ internal sealed record Reason(CoverageLimitationKind Kind, ImmutableArray<Source
 /// 59d and 63b are impossible and still reach this.
 /// </param>
 /// <param name="SuggestedReview">
-/// Labels whose correction alone would make every comparison on the line agree. Meaningful only with one issue.
+/// Labels whose correction alone would make every established comparison on the line agree. Meaningful only with one established
+/// issue: in case 71, the complete list also compares the lots of both sides, which connects two separate errors. Whether anything
+/// is High is not considered.
 /// </param>
 internal sealed record Assessment(
     EvaluationCoverage Coverage,
@@ -61,10 +63,10 @@ internal partial class ReferenceEngine
         return new Assessment(
             coverage, differences, assumed,
             [.. line.Dimensions.Select(d => d.Source).Except(accounted)],
-            Reasons(analysis, compared, measured),
+            Reasons(analysis, accounted.ToHashSet(), measured),
             close,
             coverage == EvaluationCoverage.Full && differences == DifferenceStatus.NoneFound && !assumed && close.IsEmpty,
-            SuggestedReview(analysis.Labels, evaluated));
+            SuggestedReview(analysis.Labels, [.. evaluated.Where(p => !p.ReliesOnAssumedExtent)]));
     }
 
     /// <summary>
@@ -113,10 +115,11 @@ internal partial class ReferenceEngine
     private static bool Covers(Label label, (int Start, int End) stretch) =>
         label.From <= stretch.Start && stretch.End <= label.To;
 
-    private static bool HasMeasuredCounterpart(Dimension platted, List<Dimension> measured) =>
-        platted.Extent is SpanExtent own && measured.Any(d => d.Extent is SpanExtent other && other.Ends == own.Ends);
+    /// <summary>An assumed extent cannot complete the coverage, so it does not count here either.</summary>
+    protected virtual bool HasMeasuredCounterpart(Dimension platted, List<Dimension> measured) =>
+        platted.Extent is SpanExtent own && measured.Any(d => d.Extent is SpanExtent { IsEstablished: true } other && other.Ends == own.Ends);
 
-    private ImmutableArray<Reason> Reasons(Analysis analysis, HashSet<Label> compared, List<Dimension> measured)
+    private ImmutableArray<Reason> Reasons(Analysis analysis, HashSet<SourceId> accounted, List<Dimension> measured)
     {
         var line = analysis.Line;
         var labels = analysis.Labels;
@@ -164,7 +167,8 @@ internal partial class ReferenceEngine
         }
 
         var missing = NeighborStretches(line).Where(s => !labels.Any(l => Covers(l, s))).ToHashSet();
-        var notCompared = labels.Where(l => !compared.Contains(l)).ToList();
+        // A label in an unresolved comparison does add up to something, so "does not fit" would be wrong.
+        var notCompared = labels.Where(l => !accounted.Contains(l.Source)).ToList();
         foreach (var whole in notCompared)
         {
             var parts = labels.Where(l => l.Unit == whole.Unit && Covers(whole, (l.From, l.To)) && !SameLength(l, whole)).ToList();
@@ -188,7 +192,9 @@ internal partial class ReferenceEngine
             var corrections = evaluated.Select(p =>
                 (Needed: p.Arithmetic!.LeftTotal - p.Arithmetic.RightTotal, Share: p.Row[label.Column])).ToList();
             return corrections.All(c => c.Share != 0 || c.Needed == 0)
-                && corrections.Where(c => c.Share != 0).Select(c => c.Needed * c.Share).Distinct().Count() == 1;
+                && corrections.Where(c => c.Share != 0).Select(c => c.Needed * c.Share).Distinct().ToList() is [var error]
+                // No label can be corrected to a negative length.
+                && label.Value - error >= 0;
         }).Select(l => l.Source)];
     }
 }

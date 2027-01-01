@@ -36,7 +36,6 @@ internal static partial class Cases
             ],
             Limitations = [new(AssumedExtent, "B0-1")],
             Coverage = Partial, Differences = Found, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
-            // For the comparisons above. See the document for the other list, where both change.
             Issues = 2, SuggestedReview = "B0-3b",
             EquivalentList =
             [
@@ -85,6 +84,78 @@ internal static partial class Cases
             Coverage = Partial, Differences = Found, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
             Issues = 2, SuggestedReview = "A0-1b",
             Why = "That A 0-1 and 1-4 agree with U 0-4 follows from the other comparisons. It says nothing about A 0-3 and 3-4.",
+        },
+    ];
+
+    private static readonly ExpectedComparison[] TwoContradictions =
+    [
+        Contradiction(0, 1, ["A0-1", "B0-1"], [50.00m, 50.02m], 0.02m, 0.01m, NotExplainedByRounding),
+        Contradiction(1, 2, ["A1-2", "B1-2"], [60.00m, 60.03m], 0.03m, 0.01m, NotExplainedByRounding),
+    ];
+
+    private static readonly ReferenceCase[] IssuesAndUnusedLabels =
+    [
+        new("71", "An assumed overall that touches two contradictions")
+        {
+            Points = At(0, 50, 110),
+            Labels = [A(0, 1, "50.00"), A(1, 2, "60.00"), B(0, 1, "50.02"), B(1, 2, "60.03"), U(0, 2, "110.50").Assumed()],
+            Comparisons =
+            [
+                .. TwoContradictions,
+                TooLarge(0, 2, "A0-1 A1-2", "U0-2", 110.00m, 110.50m, 0.50m, 0.015m) with
+                {
+                    Severity = Severity.Warning, Choice = Choice.OrEquivalent,
+                    Confidence = RelationshipConfidence.Low,
+                    Blockers = AdjustmentBlockers.AssumedExtent | AdjustmentBlockers.UnknownSide,
+                },
+            ],
+            Coverage = Full, Differences = Found, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
+            Issues = 3, SuggestedReview = "A0-1 A1-2 B0-1 B1-2",
+            EquivalentList =
+            [
+                .. TwoContradictions,
+                TooLarge(0, 2, "B0-1 B1-2", "U0-2", 110.05m, 110.50m, 0.45m, 0.015m) with
+                {
+                    Severity = Severity.Warning,
+                    Confidence = RelationshipConfidence.Low,
+                    Blockers = AdjustmentBlockers.AssumedExtent | AdjustmentBlockers.UnknownSide,
+                },
+            ],
+            Why = "The assumed label shares labels with both contradictions. That must neither join them nor take away their review locations.",
+        },
+        new("72", "A (P) value next to an assumed label")
+        {
+            Points = At(0, 50, 110),
+            Labels =
+            [
+                A(0, 1, "50.00"), A(1, 2, "60.00"), B(0, 1, "50.00"), B(1, 2, "60.00"),
+                A(0, 2, "110.00").Assumed(), B(0, 2, "110.00") with { PlattedOnly = true },
+            ],
+            Comparisons =
+            [
+                Agree(0, 1, "A0-1", "B0-1", 50.00m, 0.01m),
+                Agree(1, 2, "A1-2", "B1-2", 60.00m, 0.01m),
+                Agree(0, 2, "A0-1 A1-2", "A0-2", 110.00m, 0.015m) with
+                {
+                    Confidence = RelationshipConfidence.Low, Blockers = AdjustmentBlockers.AssumedExtent,
+                },
+            ],
+            Unchecked = "B0-2",
+            Limitations = [new(PlattedValueOnly, "B0-2", (0, 2))],
+            Coverage = Partial, Differences = NoneFound, ReliesOnAssumedExtents = true, AgreesWithoutReservation = false,
+            Issues = 0,
+            Why = "Only an assumed label shows a measured length where the (P) value is. An assumption cannot complete the coverage.",
+        },
+        new("73", "An annotation that was not understood")
+        {
+            Points = Base,
+            Labels = BaseLabels,
+            Unusable = "A-unreadable",
+            Comparisons = [Agree(0, 4, FourLots, "B0-4", 225.01m, 0.025m)],
+            Limitations = [new(UnusableAnnotation, "A-unreadable")],
+            Coverage = Partial, Differences = NoneFound, AgreesWithoutReservation = false,
+            Issues = 0,
+            Why = "Everything that could be read agrees. What could not be read was not checked.",
         },
     ];
 }

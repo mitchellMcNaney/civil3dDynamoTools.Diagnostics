@@ -27,12 +27,12 @@ public class ReferenceCaseDataTests
     // Completeness
 
     [Fact]
-    public void All_70_numbers_are_present_once_and_match_the_document()
+    public void All_73_numbers_are_present_once_and_match_the_document()
     {
         var ids = Cases.All.Select(c => c.Id).ToList();
-        Assert.Equal(103, ids.Count);
+        Assert.Equal(106, ids.Count);
         Assert.Equal(ids.Count, ids.Distinct().Count());
-        Assert.Equal(Enumerable.Range(1, 70), ids.Select(id => int.Parse(id.TrimEnd('a', 'b', 'c', 'd', 'e', 'f'))).Distinct());
+        Assert.Equal(Enumerable.Range(1, 73), ids.Select(id => int.Parse(id.TrimEnd('a', 'b', 'c', 'd', 'e', 'f'))).Distinct());
 
         var documented = Regex.Matches(File.ReadAllText(DocumentPath()), @"^\| (\d+[a-f]?) \|", RegexOptions.Multiline)
             .Select(match => match.Groups[1].Value);
@@ -119,7 +119,7 @@ public class ReferenceCaseDataTests
         Assert.Equal(usable.Order(), compared.Union(unresolved).Union(notChecked).Order());
         Assert.All(
             c.Limitations.Select(l => l.Labels).Append(c.Duplicates).Append(c.SuggestedReview ?? "").SelectMany(Keys),
-            key => Assert.Contains(key, c.Labels.Select(label => label.Key)));
+            key => Assert.Contains(key, c.Labels.Select(label => label.Key).Concat(Keys(c.Unusable))));
     }
 
     [Theory]
@@ -217,19 +217,17 @@ public class ReferenceCaseDataTests
                 l.Kind, Keys(l.Labels).Select(CaseLabel.SourceOf), l.Stretch is { } s ? Pair(s) : null)),
             c.ClosePoints.Select(Pair));
 
-        // The current model knows nothing about consistency, so on these lines it would allow a pass.
-        if (c.Consistency is null or { Status: LineConsistency.Possible })
-            Assert.Equal(c.AgreesWithoutReservation, assessment.AgreesWithoutReservation);
-        else
-            Assert.False(c.AgreesWithoutReservation);
-        Assert.Equal(FalsePassesOfTheCurrentModel.Contains(id), assessment.AgreesWithoutReservation && !c.AgreesWithoutReservation);
+        // Nothing passes before step 6B, not even the cases that will. Then only the consistency stands in the way.
+        Assert.False(assessment.AgreesWithoutReservation);
+        Assert.Contains(LineReservation.ConsistencyNotChecked, assessment.Reservations);
+        Assert.Equal(c.AgreesWithoutReservation || StoppedOnlyByConsistency.Contains(id), assessment.Reservations.Length == 1);
     }
 
     /// <summary>
-    /// Cases that must not pass, but would if only the current <see cref="LineAssessment"/> decided. Step 6B
-    /// has to empty this list.
+    /// Cases that must never pass, although everything that is checked today is in order. Only the reservation about
+    /// consistency stops them. Step 6B has to find out that they are impossible.
     /// </summary>
-    private static readonly string[] FalsePassesOfTheCurrentModel = ["59a", "59b", "59c", "59d", "63b"];
+    private static readonly string[] StoppedOnlyByConsistency = ["59a", "59b", "59c", "59d", "63b"];
 
     // Expected consistency (step 6B): only the hand-written proofs are checked. Nothing here searches for one.
 

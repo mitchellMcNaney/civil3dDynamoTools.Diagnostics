@@ -48,6 +48,9 @@ internal sealed record CaseLabel(string Key, LineSide Side, int From, int To, st
             Displayed(Shown), Marked ? MeasuredMarking.Marked : MeasuredMarking.Inferred),
         PlattedOnly ? Displayed(Shown) : AlsoPlatted is null ? null : Displayed(AlsoPlatted));
 
+    public static IEnumerable<UnusableAnnotation> ToUnusable(IEnumerable<string> keys) =>
+        keys.Select(key => new UnusableAnnotation(SourceOf(key), UnusableReason.TextNotUnderstood, "Synthetic"));
+
     public static PointId PointOf(int number) => new($"P{number}");
 
     private DisplayedValue Displayed(string text) =>
@@ -153,6 +156,9 @@ internal sealed record ReferenceCase(string Id, string Title)
 
     public required CaseLabel[] Labels { get; init; }
 
+    /// <summary>Annotations on the line from which no length could be taken.</summary>
+    public string Unusable { get; init; } = "";
+
     public ExpectedComparison[] Comparisons { get; init; } = [];
 
     public ExpectedUnresolved[] Unresolved { get; init; } = [];
@@ -179,11 +185,12 @@ internal sealed record ReferenceCase(string Id, string Title)
 
     public string ConflictingSources { get; init; } = "";
 
-    /// <summary>Number of issues after grouping, where the case is about grouping.</summary>
+    /// <summary>Number of issues after grouping, where the case is about grouping. The same for an equivalent list.</summary>
     public int? Issues { get; init; }
 
     /// <summary>
-    /// Suggested review locations, where the case is about them. Empty means that there must be none.
+    /// Suggested review locations of all issues together, where the case is about them. Empty means that there must be none. The
+    /// same for an equivalent list.
     /// </summary>
     public string? SuggestedReview { get; init; }
 
@@ -213,7 +220,8 @@ internal sealed record ReferenceCase(string Id, string Title)
     public DimensionedLine ToLine(IEnumerable<CaseLabel> labels) => DimensionedLine.Create(
         "EXAMPLE-LINE",
         Points.Select(p => new LinePoint(CaseLabel.PointOf(p.Number), p.Station)),
-        labels.Select(label => label.ToDimension()));
+        labels.Select(label => label.ToDimension()),
+        CaseLabel.ToUnusable(Unusable.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
 
     public override string ToString() => $"{Id}: {Title}";
 }

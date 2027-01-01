@@ -8,15 +8,22 @@ namespace CivilDynamoTools.QA.Core.Tests.Reference;
 /// <summary>A generated line, in the same notation as the hand-worked cases.</summary>
 internal sealed record TestLine(ImmutableArray<(int Number, double Station)> Points, ImmutableArray<CaseLabel> Labels)
 {
+    /// <summary>Annotations from which no length could be taken.</summary>
+    public ImmutableArray<string> Unusable { get; init; } = [];
+
+    public static TestLine Of(ReferenceCase c) =>
+        new([.. c.Points], [.. c.Labels]) { Unusable = [.. c.Unusable.Split(' ', StringSplitOptions.RemoveEmptyEntries)] };
+
     public DimensionedLine ToLine() => DimensionedLine.Create(
         "EXAMPLE-LINE",
         Points.Select(p => new LinePoint(CaseLabel.PointOf(p.Number), p.Station)),
-        Labels.Select(l => l.ToDimension()));
+        Labels.Select(l => l.ToDimension()),
+        CaseLabel.ToUnusable(Unusable));
 
     /// <summary>Can be copied into the reference case document.</summary>
     public override string ToString() => string.Create(CultureInfo.InvariantCulture,
         $"Points {string.Join(", ", Points.Select(p => string.Create(CultureInfo.InvariantCulture, $"P{p.Number} at {p.Station}")))}. ")
-        + string.Join(", ", Labels.Select(l => $"{l.Key} {l.Shown}{(l.Status == ExtentStatus.Assumed ? " (assumed)" : "")}")) + ".";
+        + string.Join(", ", Labels.Select(l => $"{l.Key} {l.Shown}{(l.Unit == LengthUnit.Meters ? " m" : "")}{(l.PlattedOnly ? " (P)" : "")}{(l.ExtentUnknown ? " (extent unknown)" : l.Status == ExtentStatus.Assumed ? " (assumed)" : "")}").Concat(Unusable.Select(u => $"{u} unusable"))) + ".";
 
     /// <summary>
     /// Removes labels, then points, one at a time for as long as the problem stays. What is left cannot lose any
@@ -33,6 +40,7 @@ internal sealed record TestLine(ImmutableArray<(int Number, double Station)> Poi
         }
 
         while (smallest.Labels.Any(label => Try(smallest with { Labels = smallest.Labels.Remove(label) }))) { }
+        while (smallest.Unusable.Any(key => Try(smallest with { Unusable = smallest.Unusable.Remove(key) }))) { }
         while (smallest.Points.Any(point =>
             smallest.Points.Length > 2
             && !smallest.Labels.Any(l => l.From == point.Number || l.To == point.Number)
@@ -190,6 +198,30 @@ internal static class Layouts
                 break;
         }
         return (line.Show(positions, errors), positions);
+    }
+
+    /// <summary>
+    /// The random line of this seed, to which things happened that occur on real drawings: text that was not understood, (P)
+    /// values only, unknown extents, and two versions of one record. Chosen by a series of its own, so the other lines stay.
+    /// </summary>
+    public static TestLine WithUnusedLabels(int seed)
+    {
+        var dice = new Dice(seed + 3_000_000);
+        var line = Random(seed).Line;
+        var labels = ImmutableArray.CreateBuilder<CaseLabel>();
+        foreach (var label in line.Labels)
+        {
+            labels.Add(dice.Next(20) switch
+            {
+                0 or 1 => label with { PlattedOnly = true },
+                2 => label with { ExtentUnknown = true },
+                _ => label,
+            });
+            if (dice.Chance(3)) labels.Add(labels[^1] with { Shown = "1.00" });
+            // A (P) value next to a measured one, on the other side.
+            if (dice.Chance(10)) labels.Add(label with { Key = label.Key + "P", Side = label.Side == LineSide.A ? LineSide.B : LineSide.A, PlattedOnly = true, Status = ExtentStatus.Established });
+        }
+        return line with { Labels = labels.ToImmutable(), Unusable = dice.Chance(15) ? ["X-unreadable"] : [] };
     }
 
     public const int CrowdedCount = 20_000;

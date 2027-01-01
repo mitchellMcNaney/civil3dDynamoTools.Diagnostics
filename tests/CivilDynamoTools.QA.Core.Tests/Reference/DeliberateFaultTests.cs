@@ -106,10 +106,17 @@ public class DeliberateFaultTests(ITestOutputHelper output)
         protected override bool DependsOnAssumedExtents(Analysis analysis) => false;
     }
 
+    private sealed class LetsAssumedLabelsStandForPlatted : ReferenceEngine
+    {
+        protected override bool HasMeasuredCounterpart(Dimension platted, List<Dimension> measured) =>
+            platted.Extent is SpanExtent own && measured.Any(d => d.Extent is SpanExtent other && other.Ends == own.Ends);
+    }
+
     private static readonly Dictionary<string, (ReferenceEngine Engine, string CaughtBy)> Rules = new()
     {
         ["forgets that an assumed extent limits the severity"] = (new ForgetsTheLimitForAssumedExtents(), "68a"),
         ["lets an assumed extent complete the coverage"] = (new LetsAssumedExtentsCompleteTheCoverage(), "46"),
+        ["lets an assumed label stand for a (P) value"] = (new LetsAssumedLabelsStandForPlatted(), "72"),
         ["allows a gap"] = (new AllowsGaps(), "27"),
         ["takes order for connection"] = (new TakesOrderForConnection(), "41a"),
         ["allows an overlap"] = (new AllowsOverlaps(), "30"),

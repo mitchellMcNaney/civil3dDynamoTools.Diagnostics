@@ -16,7 +16,7 @@ public class UnchangedFindingsTests
 {
     private static IEnumerable<(string Name, TestLine Line)> Lines =>
     [
-        .. Cases.All.Select(c => ($"Case {c.Id}", new TestLine([.. c.Points], [.. c.Labels]))),
+        .. Cases.All.Select(c => ($"Case {c.Id}", TestLine.Of(c))),
         .. Enumerable.Range(0, Layouts.RandomCount).Select(seed => ($"Seed {seed}", Layouts.Random(seed).Line)),
     ];
 

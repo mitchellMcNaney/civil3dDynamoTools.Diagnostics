@@ -83,13 +83,15 @@ internal static class HandCaseCheck
                 $"reason {x.Kind} {x.Labels}");
         }
 
-        // The reference looks for one correction that settles the whole line. With several issues that is another question,
-        // so what cases 69 and 70 say about it is not checked yet. Step 6 has to.
-        if (c.SuggestedReview is not null && c.Issues == 1)
+        // The reference can answer this only for a line with one established issue. Production is checked with every case.
+        if (c.SuggestedReview is not null && IssuesOfOneBasis(c.Comparisons.Where(x => !x.Blockers.HasFlag(AdjustmentBlockers.AssumedExtent))) == 1)
             Expect(Sources(c.SuggestedReview).Order().SequenceEqual(assessment.SuggestedReview.Order()),
                 $"suggested review: {string.Join(" ", assessment.SuggestedReview.Select(s => s.ObjectId))}");
         if (c.Issues is not null)
+        {
             Expect(c.Issues == IssuesIn(c.Comparisons), "number of issues");
+            Expect(c.EquivalentList is null || c.Issues == IssuesIn(c.EquivalentList), "number of issues with the other list");
+        }
         return found;
     }
 
@@ -121,8 +123,14 @@ internal static class HandCaseCheck
         return inside.Count(p => IsHere(p) && Kind(p) == kind && !known.Contains(p.Row));
     }
 
-    /// <summary>Failing comparisons that share a label belong to one issue.</summary>
-    private static int IssuesIn(IEnumerable<ExpectedComparison> comparisons)
+    /// <summary>
+    /// Failing comparisons that share a label belong to one issue, but never established ones together with those that rely on an
+    /// assumption.
+    /// </summary>
+    private static int IssuesIn(IEnumerable<ExpectedComparison> comparisons) =>
+        comparisons.GroupBy(x => x.Blockers.HasFlag(AdjustmentBlockers.AssumedExtent)).Sum(IssuesOfOneBasis);
+
+    private static int IssuesOfOneBasis(IEnumerable<ExpectedComparison> comparisons)
     {
         var issues = new List<HashSet<string>>();
         foreach (var x in comparisons.Where(x => x.Difference != 0))

@@ -505,6 +505,7 @@ internal static partial class Cases
     public static IReadOnlyList<ReferenceCase> All =>
     [
         .. WholeAndParts, .. OppositeAndMixed, .. DuplicatesAndPrecision, .. GapsAndUnknowns, .. GeometryAndOrder,
-        .. LongLinesAndLimits, .. StructureAndEvidence, .. ConsistencyAndRepetition, .. UnitsAndAssumptions, .. DisputesAndAssumptions,
+        .. LongLinesAndLimits, .. StructureAndEvidence, .. ConsistencyAndRepetition, .. UnitsAndAssumptions,
+        .. DisputesAndAssumptions, .. IssuesAndUnusedLabels,
     ];
 }

@@ -6,12 +6,12 @@ data is synthetic.
 **What produces them today**
 
 - The [exhaustive reference implementation](testing.md), in the test project: everything except step 6B.
-- Production (steps 4 and 5): every comparison and its result, what is unresolved, and which labels are not compared.
-- **Not in production yet:** coverage, issues, suggested review locations, and whether a line passes (step 6).
+- Production (steps 4 to 6): every comparison and its result, what is unresolved or not compared, coverage, issues and suggested review locations.
+- **Not in production yet:** whether a line passes. Nothing passes before step 6B.
 - Results marked **step 6B** are expected later. Nothing produces them.
 
 **Changed since the first version:** the results of 31, 38 and 40. Case 21 is split into six, and 40 into two. Cases 41 to
-58 came with the first review, 59 to 66 with the second, 67 and 68 with step 4, and 69 and 70 after step 5. Case numbers are
+58 came with the first review, 59 to 66 with the second, 67 and 68 with step 4, 69 and 70 after step 5, and 71 to 73 with step 6. Case numbers are
 otherwise the same.
 
 **Changed by decision, not to match a program (step 4):** 61b is a Warning instead of High, and the coverage of 31 and 46 is
@@ -230,6 +230,14 @@ A 0–2, 2–3 against the unknown side is not a matter of choice. It is the onl
 
 By the first rule for issues, the second choice gave one issue and **no** location: no single correction makes both comparisons agree. That
 is why [issues have two layers](milestone-1-step-6-design.md#issues-and-the-question-from-case-69).
+
+## Issues, and labels that are not used
+
+| # | Input | Expected | Coverage | Conf. | Why |
+| --- | --- | --- | --- | --- | --- |
+| 71 | Stations 0, 50, 110. A 0–1 50.00, 1–2 60.00. B 0–1 50.02, 1–2 60.03. Unknown side 0–2 110.50 **assumed** | 0–1: 0.02 / 0.01. High. 1–2: 0.03 / 0.01. High. 0–2, A 0–1 and 1–2 against the assumed label (or equivalent): 110.00 and 110.50: 0.50 / 0.015. Warning, low confidence, **not explained by rounding**. Three issues. Suggested review locations: both labels of each contradiction. **Just as valid:** 0–2 with B, 110.05 and 110.50: 0.45 / 0.015, and the same issues and locations | Full, relationships include assumed | Normal and low | The assumed label shares labels with both contradictions. It must neither join them nor take away their locations |
+| 72 | Stations 0, 50, 110. A and B both show 0–1 50.00, 1–2 60.00. A 0–2 110.00 **assumed**. B 0–2 110.00 (P) only | 0–1 and 1–2 agree. 0–2, A's lots against the assumed label: 110.00 = 110.00. Limit 0.015. B 0–2 is not used. No issue | Partial: 0–2 on B shows only a (P) value | Normal and low | Only an assumed label shows a measured length there, and an assumption cannot complete the coverage |
+| 73 | Base, and an annotation on the line whose text was not understood | 225.01 = 225.01. Limit 0.025. No issue | Partial: unusable annotation | Normal | What could not be read was not checked |
 
 ### Overlap with earlier cases
 

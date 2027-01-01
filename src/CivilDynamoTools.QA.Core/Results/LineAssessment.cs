@@ -28,7 +28,10 @@ public enum DifferenceStatus
 public enum CoverageLimitationKind
 {
     // There is no zero value, so a kind is always given.
-    /// <summary>No dimension covers this stretch.</summary>
+    /// <summary>
+    /// No dimension covers this stretch. If labels are named, they do span it, but no label within them covers it. So their
+    /// parts do not add up to them.
+    /// </summary>
     StretchNotDimensioned = 1,
     /// <summary>The labels overlap or do not meet, so they do not add up to anything comparable.</summary>
     LabelsDoNotFitTogether,
@@ -70,10 +73,28 @@ public sealed class CoverageLimitation
     public PointPair? Stretch { get; }
 }
 
+/// <summary>Why a line may not be presented as successfully checked.</summary>
+public enum LineReservation
+{
+    // There is no zero value, so a reservation always says something.
+    CoverageIncomplete = 1,
+    DifferencesFound,
+    ReliesOnAssumedExtents,
+    ClosePoints,
+    /// <summary>
+    /// Nobody checked whether all labels of the line can be right at once. They may not be, even if every comparison agrees.
+    /// There may also be a High discrepancy that no listed comparison shows, whatever the listed ones say.
+    /// </summary>
+    ConsistencyNotChecked,
+}
+
 /// <summary>
 /// The overall result for one line. Coverage, trust in the relationships and agreement are separate
 /// answers. Only <see cref="AgreesWithoutReservation"/> may be presented as a successful check.
 /// </summary>
+/// <remarks>
+/// No line can reach that yet: see <see cref="LineReservation.ConsistencyNotChecked"/>.
+/// </remarks>
 public sealed class LineAssessment
 {
     /// <param name="reliesOnAssumedExtents">True if any comparison that was made uses an assumed extent.</param>
@@ -100,6 +121,15 @@ public sealed class LineAssessment
             throw new ArgumentException("Nothing was compared, so nothing relies on an extent.", nameof(reliesOnAssumedExtents));
         if ((coverage == EvaluationCoverage.Full) != Limitations.IsEmpty)
             throw new ArgumentException("Incomplete coverage needs a reason, and full coverage has none.", nameof(limitations));
+
+        var reservations = ImmutableArray.CreateBuilder<LineReservation>();
+        if (coverage != EvaluationCoverage.Full) reservations.Add(LineReservation.CoverageIncomplete);
+        if (differences == DifferenceStatus.Found) reservations.Add(LineReservation.DifferencesFound);
+        if (reliesOnAssumedExtents) reservations.Add(LineReservation.ReliesOnAssumedExtents);
+        if (!ClosePoints.IsEmpty) reservations.Add(LineReservation.ClosePoints);
+        // Always. Nothing checks it, so no argument can claim it. Step 6B replaces this by a required answer.
+        reservations.Add(LineReservation.ConsistencyNotChecked);
+        Reservations = reservations.ToImmutable();
     }
 
     public EvaluationCoverage Coverage { get; }
@@ -112,10 +142,10 @@ public sealed class LineAssessment
 
     public ImmutableArray<PointPair> ClosePoints { get; }
 
+    /// <summary>Everything that stands in the way of a successful check. Show these with the result.</summary>
+    public ImmutableArray<LineReservation> Reservations { get; }
+
     // Has no setter or constructor argument on purpose: a caller cannot claim it.
-    public bool AgreesWithoutReservation =>
-        Coverage == EvaluationCoverage.Full
-        && Differences == DifferenceStatus.NoneFound
-        && !ReliesOnAssumedExtents
-        && ClosePoints.IsEmpty;
+    /// <summary>False for every line until consistency is checked.</summary>
+    public bool AgreesWithoutReservation => Reservations.IsEmpty;
 }

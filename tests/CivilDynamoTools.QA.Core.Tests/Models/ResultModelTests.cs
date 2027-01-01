@@ -153,7 +153,7 @@ public class ResultModelTests
 
     [Theory]
     [MemberData(nameof(EveryLineState))]
-    public void Only_a_complete_established_and_equal_line_agrees_without_reservation(
+    public void Every_reservation_is_named_and_no_line_agrees_without_one(
         EvaluationCoverage coverage, DifferenceStatus differences, bool assumed, bool close)
     {
         var possible = coverage == EvaluationCoverage.None
@@ -171,8 +171,15 @@ public class ResultModelTests
             return;
         }
 
-        var onlyPass = (EvaluationCoverage.Full, DifferenceStatus.NoneFound, false, false);
-        Assert.Equal((coverage, differences, assumed, close) == onlyPass, Create().AgreesWithoutReservation);
+        // Step 6B adds the missing answer. Until then the last one is always there, also on the line that looks perfect.
+        List<LineReservation> expected = [];
+        if (coverage != EvaluationCoverage.Full) expected.Add(LineReservation.CoverageIncomplete);
+        if (differences == DifferenceStatus.Found) expected.Add(LineReservation.DifferencesFound);
+        if (assumed) expected.Add(LineReservation.ReliesOnAssumedExtents);
+        if (close) expected.Add(LineReservation.ClosePoints);
+        expected.Add(LineReservation.ConsistencyNotChecked);
+        AssertSameItems(expected, Create().Reservations);
+        Assert.False(Create().AgreesWithoutReservation);
     }
 
     [Fact]
