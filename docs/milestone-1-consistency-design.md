@@ -39,6 +39,28 @@ three steps differ by 0.01 each, and the four lots differ from 40.03 by 0.03, ab
 - **Until then,** no result may say or suggest that a line with only Warnings has nothing more serious. Step 6 has to say that this was
   not checked.
 
+## To decide with step 6B: rounding next to a High finding
+
+Step 6 names a suggested review location only if one correction makes **every** comparison of an issue agree. A harmless rounding
+difference can therefore suppress a useful suggestion:
+
+| Labels | |
+| --- | --- |
+| Lots 50.00, 60.01, 75.01, 40.00 on A | Add up to 225.02 |
+| Overall on A | 225.01 |
+| Overall on B | 225.11 |
+
+The two overalls contradict each other by 0.10, which is High. The lots differ from A's overall by 0.01 / 0.025, a Warning. Both comparisons
+use A's overall. Changing B's overall to 225.01 would settle the High one, but not the Warning, so **nothing is suggested**, although a
+drafter would look at B's overall first. Rounding is the most common cause of differences, so this may be common on real plats.
+
+**Decided for step 6:** it stays that way. A rule with a tolerance would depend on which comparisons are listed.
+
+**To decide here:** step 6B could suggest a label if the rest of the line is possible without it. That depends on no list, and tolerates
+rounding. In the example it suggests B's overall, and not A's: without that, the lots add up to at most 225.04 and B's overall at least
+225.105. In case 54 it would suggest both overalls, where the accepted result names only B's. So it is a change of an accepted result,
+and needs its own decision.
+
 ## What the answer means
 
 > **Could all displayed dimensions be right at the same time**, if each is its own length rounded to the nearest place and the

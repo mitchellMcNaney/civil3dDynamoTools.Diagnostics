@@ -215,8 +215,7 @@ which only set the order.
 
 ### The other choice in case 69
 
-The chain B 0–1, 1–3 has to be compared once. Two comparisons do that equally well. The facts are the same, but by the current rule for
-[issues](milestone-1-proposal.md#7-from-comparisons-to-findings) the presentation is not:
+The chain B 0–1, 1–3 has to be compared once. Two comparisons do that equally well:
 
 | | As listed: against A 0–2, 2–3 | Just as valid: against the unknown side 0–3 |
 | --- | --- | --- |
@@ -224,12 +223,13 @@ The chain B 0–1, 1–3 has to be compared once. Two comparisons do that equall
 | Difference / limit | 0.10 / 0.02, 4 values | 0.10 / 0.015, 3 values |
 | Result | Warning, low confidence | Warning, low confidence |
 | Shares a label with the contradiction | No | Yes, the label of unknown side |
-| Issues | Two | One |
-| Suggested review location | The B 0–3 that shows 180.80 | None. No single correction makes both comparisons agree |
+| Issues | Two | Two. The Warning refers to the contradiction as related |
+| Suggested review location | The B 0–3 that shows 180.80 | The same |
 
 A 0–2, 2–3 against the unknown side is not a matter of choice. It is the only check of side A that relies on no assumption.
 
-Whether the choice may have this effect is a question for the step 6 design.
+By the first rule for issues, the second choice gave one issue and **no** location: no single correction makes both comparisons agree. That
+is why [issues have two layers](milestone-1-step-6-design.md#issues-and-the-question-from-case-69).
 
 ### Overlap with earlier cases
 

@@ -88,6 +88,8 @@ statistics.
 - An assumed extent never disputes, replaces or blocks an established one. A difference that relies on one is at most a
   Warning, and it never completes the coverage. Removing every label with an assumed extent leaves the established
   comparisons exactly as they were.
+- Established findings are grouped into issues as if assumed labels did not exist. An assumption never changes them or their suggested
+  review locations.
 - Full coverage alone never means a pass.
 - Comparisons that follow from others are kept if the finder lists them. Even so, a High one can be missing from the list. The line
   as a whole must still be High. [Step 6B](milestone-1-consistency-design.md#required-no-hidden-high) has to ensure that.

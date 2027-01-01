@@ -309,7 +309,11 @@ proves "same information", because every listed comparison is also an allowed on
 Three separate parts: **find** the comparisons (positions only), **evaluate** them (values only), and **group** the results
 for the reader.
 
-Failing comparisons that share a label form one **issue**. An issue lists all its comparisons, smallest stretch first. It
+Failing comparisons that share a label form one **issue**. **Established comparisons are grouped first, as if assumed labels did not
+exist.** Those that rely on an assumed extent form issues of their own, and only refer to established ones with which they share a label.
+So a guess never changes an established issue or its suggested review locations ([why](milestone-1-step-6-design.md#issues-and-the-question-from-case-69)).
+
+An issue lists all its comparisons, smallest stretch first. It
 also gives **suggested review locations**: each label whose correction alone would make all comparisons in the issue agree
 without disturbing any other. For example: "Suggested review location: this dimension participates in two inconsistent
 comparisons."
@@ -321,7 +325,8 @@ comparisons."
 - All contributing labels stay listed as evidence, whatever the severity.
 - There can be none, one or several. In case 4 it is all five labels. It helps most when several comparisons fail.
 - It is given only for issues with a High finding. With rounding differences, every label may be right.
-- On a line with one issue, the answer does not depend on which comparisons were listed.
+- Only established comparisons count, for and against a label.
+- On a line with one established issue, the answer does not depend on which comparisons were listed.
 
 **What stays the same whichever equivalent comparisons are listed**
 
@@ -338,7 +343,7 @@ has two Warnings, and another a Warning and a High. The facts must not depend on
 | Whether all labels can be right at once, and so the severity of the line | Step 6B does not use the list at all |
 
 **May differ:** which of the equivalent routes is shown, how many comparisons fail, the difference and severity of each one,
-and how they are grouped into issues. A suggested review location is guaranteed to be the same only on a line with one issue.
+and how they are grouped into issues. A suggested review location is guaranteed to be the same only on a line with one established issue.
 
 The production engine always makes the same choice for the same line: fewest labels, then a fixed order. Tests compare
 facts, not routes.
@@ -545,7 +550,7 @@ prevents "agrees without reservation".
 | Something is checked only by relying on an assumed extent | The assumed dimensions |
 | Conflicting records for one source | The source |
 | Unknown extent | Unused, with its reason |
-| Only a (P) value | Unused. A coverage limitation, unless a measured value has the same extent |
+| Only a (P) value | Unused. A coverage limitation, unless a measured value has the same **established** extent (case 72) |
 | Different units | Each unit is compared with itself, never converted or combined. Coverage is never full on such a line (case 67) |
 | Resource limit reached | Partial coverage, naming the limit |
 
@@ -688,7 +693,7 @@ in [all small groups tested](testing.md#production-arithmetic).
 | 3 | Exhaustive reference implementation, in the test project | It agrees with the hand-calculated cases. **The user has reviewed it before the engine is written** | Accepted |
 | 4 | Arithmetic, rounding, severity | Section 8 results for comparisons entered by hand | Accepted |
 | 5 | Comparison finder: same extent, one side, two sides, mixed, unresolved | It passes "nothing false" and "nothing lost" on all generated lines, and finds what the hand-calculated cases list | Accepted |
-| 6 | Coverage, confidence, issues, order | All reference cases pass, except for consistency | Not authorized |
+| 6 | [Coverage, confidence, issues, order](milestone-1-step-6-design.md) | All reference cases pass, except for consistency | Design approved |
 | 6B | [Whether all labels can be right at once](milestone-1-consistency-design.md) | Its own acceptance list. Only now can a line pass | Design only |
 | 7 | Remaining deliberate faults, stress cases | Each fault is caught. Times are reported | Not authorized |
 
@@ -716,3 +721,6 @@ in [all small groups tested](testing.md#production-arithmetic).
 | 7 | Statistical severity stays deferred | 38, 39 |
 | 8 | The two lines that guard the [defect found in step 5](testing.md#the-defect-in-the-finder) are cases 69 and 70. The user has checked them by hand | 69, 70 |
 | 9 | The [speed and the limits](#12-complexity-and-performance) of the finder are accepted | |
+| 10 | Issues have two layers. If the searches complete, assumed labels never change an established issue or its suggested review locations. Issues that depend on an assumption may refer to related established ones | 69, 71 |
+| 11 | An established rounding Warning may still suppress a location. No recommendation depends on a tolerance. [Looked at again with step 6B](milestone-1-consistency-design.md#to-decide-with-step-6b-rounding-next-to-a-high-finding) | |
+| 12 | The measured counterpart of a (P) label must have an established extent to satisfy the coverage | 72 |
